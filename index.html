@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0c131d" />
+  <title>Monster RPS RPG — 4v4 Squads</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <main id="app-frame">
+    <section id="splash-screen" role="button" tabindex="0" aria-label="Enter Monster RPS Realm">
+      <div class="splash-content">
+        <div class="splash-emblem" aria-hidden="true">
+          <div class="emblem-ring outer"></div>
+          <div class="emblem-ring inner"></div>
+          <div class="emblem-orbit">
+            <span class="emblem-orb orb-pyro"></span>
+            <span class="emblem-orb orb-verdant"></span>
+            <span class="emblem-orb orb-tide"></span>
+          </div>
+          <div class="emblem-core">⚔</div>
+        </div>
+        <div class="splash-kicker">4v4 TACTICAL SQUAD SANCTUARY</div>
+        <h1 class="splash-title">MONSTER RPS</h1>
+        <p class="splash-sub">PYRO ▸ VERDANT ▸ TIDE</p>
+      </div>
+      <div class="splash-cta-wrap">
+        <button id="btn-enter-realm" class="btn-enter-realm" type="button">ENTER REALM</button>
+        <span class="splash-hint">TAP ANYWHERE TO ENTER</span>
+      </div>
+    </section>
+
+    <header id="rpg-header" class="hidden" aria-label="Player Status">
+      <div class="hdr-identity">
+        <div class="hdr-crest" aria-hidden="true">⚜</div>
+        <div class="hdr-lv-wrap">
+          <span class="hdr-lv-label">WARDEN</span>
+          <strong id="hdr-player-lv">Lv.1</strong>
+        </div>
+      </div>
+      <div class="hdr-currencies">
+        <span class="hdr-pill shard-pill" title="Shards">✦ <strong id="hdr-shards">0</strong></span>
+        <span class="hdr-pill dust-pill" title="Rune Dust">✧ <strong id="hdr-dust">0</strong></span>
+      </div>
+      <div class="hdr-actions">
+        <button id="btn-audio-toggle" class="hdr-icon-btn" type="button" title="Toggle Audio" aria-label="Toggle Audio">🔊</button>
+        <button id="btn-reset-save" class="hdr-icon-btn" type="button" title="Reset Progress" aria-label="Reset Progress">↺</button>
+      </div>
+    </header>
+
+    <canvas id="arena-canvas"></canvas>
+    <div id="battle-hud"></div>
+    <div id="meta-screens"></div>
+    <nav id="rpg-dock" class="hidden" aria-label="RPG Navigation">
+      <button class="dock-btn active" data-dock-tab="HOME">
+        <span class="dock-pip" aria-hidden="true"></span>
+        <svg class="dock-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3L3 9h2v9h14V9h2L12 3zm-4 13v-5h2v5H8zm6 0v-5h2v5h-2zM4 20h16v2H4v-2z"/></svg>
+        <span>SANCTUARY</span>
+      </button>
+      <button class="dock-btn" data-dock-tab="QUESTS">
+        <span class="dock-pip" aria-hidden="true"></span>
+        <svg class="dock-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.9 5L14 12.1l-1.9 1.9L5 6.9V5h1.9zm10.2 0H19v1.9l-7.1 7.1-1.9-1.9L17.1 5zM5 17.6L8.4 14l1.6 1.6L6.4 19 5 17.6zm14 0L17.6 19 14 15.6l1.6-1.6 3.4 3.6z"/></svg>
+        <span>QUESTS</span>
+      </button>
+      <button class="dock-btn" data-dock-tab="SQUAD">
+        <span class="dock-pip" aria-hidden="true"></span>
+        <svg class="dock-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2L4 5v6c0 5.2 3.4 9.9 8 11 4.6-1.1 8-5.8 8-11V5l-8-3zm0 3.2l5 1.9V11c0 3.7-2.2 7.1-5 8.1V5.2z"/></svg>
+        <span>BARRACKS</span>
+      </button>
+      <button class="dock-btn" data-dock-tab="RUNES">
+        <span class="dock-pip" aria-hidden="true"></span>
+        <svg class="dock-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l6 6-6 14L6 8l6-6zm0 3.8L9 8.8l3 7.6 3-7.6-3-3z"/></svg>
+        <span>RUNES</span>
+      </button>
+      <button class="dock-btn" data-dock-tab="SUMMON">
+        <span class="dock-pip" aria-hidden="true"></span>
+        <svg class="dock-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4L12 2zm7 14l1 2.5L22.5 19.5 20 20.5 19 23l-1-2.5-2.5-1 2.5-1 1-2.5z"/></svg>
+        <span>SUMMON</span>
+      </button>
+    </nav>
+  </main>
+
+  <script type="module" src="./src/main.js"></script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      const hadCtrl = Boolean(navigator.serviceWorker.controller);
+      let reloaded = false;
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (hadCtrl && !reloaded) { reloaded = true; location.reload(); }
+      });
+      navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).then((r) => r.update()).catch(() => {});
+    }
+  </script>
+</body>
+</html>

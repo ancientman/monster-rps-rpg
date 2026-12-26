@@ -1,0 +1,105 @@
+const CACHE_NAME = "monster-rps-rpg-v7";
+const ASSETS = [
+  "./",
+  "./index.html",
+  "./manifest.json",
+  "./css/style.css",
+  "./src/main.js",
+  "./src/data/elements.js",
+  "./src/data/monsters.js",
+  "./src/data/skills.js",
+  "./src/data/quests.js",
+  "./src/data/dungeons.js",
+  "./src/data/runes.js",
+  "./src/data/miniQuests.js",
+  "./src/engine/combatMath.js",
+  "./src/engine/battleState.js",
+  "./src/engine/progression.js",
+  "./src/engine/runeForge.js",
+  "./src/engine/summonForge.js",
+  "./src/render/vfx.js",
+  "./src/render/arenaCanvas.js",
+  "./src/ui/hud.js",
+  "./src/ui/screens.js",
+  "./src/ui/monsterCard.js",
+  "./src/ui/monsterDrawer.js",
+  "./src/ui/runesView.js",
+  "./src/ui/summonView.js",
+  "./assets/backgrounds/home_sanctuary.jpg",
+  "./assets/backgrounds/quest_map_bg.jpg",
+  "./assets/backgrounds/squad_barracks.jpg",
+  "./assets/backgrounds/emerald_grotto.png",
+  "./assets/backgrounds/sunken_caldera.jpg",
+  "./assets/backgrounds/citadel_of_champions.jpg",
+  "./assets/backgrounds/shattered_crags.jpg",
+  "./assets/backgrounds/sanctum_of_guardians.jpg",
+  "./assets/monsters/pyroclaw.png",
+  "./assets/monsters/coralisk.png",
+  "./assets/monsters/floramoth.png",
+  "./assets/monsters/ignisaur.png",
+  "./assets/monsters/thornbeast.png",
+  "./assets/monsters/tidalfang.png",
+  "./assets/monsters/pyrehawk.png",
+  "./assets/monsters/abysshell.png",
+  "./assets/monsters/emberknight.png",
+  "./assets/monsters/sylvana.png",
+  "./assets/monsters/tidecaller.png",
+  "./assets/monsters/bramblegor.png",
+  "./assets/monsters/tidewing.png",
+  "./assets/monsters/ferncrest.png",
+  "./assets/monsters/mossolith.png",
+  "./assets/monsters/magmaolith.png",
+  "./assets/monsters/garuda.png",
+  "./assets/monsters/kaliya.png",
+  "./assets/monsters/yali.png",
+  "./assets/monsters/makara.png",
+  "./assets/monsters/vajraketu.png",
+  "./assets/monsters/nidhira.png",
+  "./assets/monsters/vanaheimr_stag.png",
+  "./assets/monsters/agnirok.png",
+  "./assets/vfx/pyro_slash.png",
+  "./assets/vfx/tide_surge.png",
+  "./assets/vfx/verdant_strike.png",
+  "./assets/vfx/crit_burst.png",
+  "./assets/vfx/heal_aura.png",
+  "./assets/runes/pyro_fury.png",
+  "./assets/runes/tide_aegis.png",
+  "./assets/runes/verdant_ward.png",
+  "./assets/runes/crit_edge.png",
+  "./assets/runes/swift_rune.png"
+];
+
+self.addEventListener("install", (e) => {
+  self.skipWaiting();
+  e.waitUntil(
+    caches.delete(CACHE_NAME).then(() =>
+      caches.open(CACHE_NAME).then((cache) =>
+        Promise.all(ASSETS.map((url) =>
+          fetch(url, { cache: "reload" }).then((res) => (res.ok ? cache.put(url, res) : null))
+        ))
+      )
+    )
+  );
+});
+
+self.addEventListener("activate", (e) => {
+  e.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener("fetch", (e) => {
+  e.respondWith(
+    fetch(e.request)
+      .then((res) => {
+        if (res && res.ok && e.request.method === "GET") {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(e.request, clone));
+        }
+        return res;
+      })
+      .catch(() => caches.match(e.request))
+  );
+});

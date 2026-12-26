@@ -1,0 +1,436 @@
+/**
+ * Player profile, progressive monster/feature unlocks, 4-monster squad presets,
+ * post-battle XP/level-up scaling, bench resonance, and LocalStorage auto-save.
+ */
+
+import { MONSTER_SPECIES, createMonsterInstance } from "../data/monsters.js";
+import { QUESTS, MAX_TEAM_SIZE } from "../data/quests.js";
+import {
+  ensureRuneAndQuestState, rollBattleRuneDrop, forgeSacrificeRunes, equipRune, unequipRune,
+  getMonsterRuneBonuses, applyRuneBonusesToUnit, recordMiniQuestProgress, claimMiniQuestReward, autoClaimCompletedMiniQuests,
+} from "./runeForge.js";
+
+export {
+  ensureRuneAndQuestState, rollBattleRuneDrop, forgeSacrificeRunes, equipRune, unequipRune,
+  getMonsterRuneBonuses, recordMiniQuestProgress, claimMiniQuestReward, autoClaimCompletedMiniQuests,
+};
+
+const STORAGE_KEY = "monster_rps_rpg_save_v1";
+
+export const STARTER_SPECIES = Object.freeze(["ignisaur", "tidalfang", "coralisk", "floramoth"]);
+
+export const PROFILE_MILESTONES = Object.freeze([
+  { id: "unlock_recruit_1", label: "Chapter 1-1 Clear", desc: "Unlock Pyroclaw & Thornbeast", questId: "q_1_1", species: ["pyroclaw", "thornbeast"] },
+  { id: "unlock_recruit_2", label: "Chapter 2-1 Clear", desc: "Unlock Pyrehawk & Abysshell", questId: "q_2_1", species: ["pyrehawk", "abysshell"] },
+  { id: "unlock_runes", label: "Chapter 2-1 / Lv.3", desc: "Unlock Rune Altar & Forge", minLevel: 3, questId: "q_2_1", feature: "RUNES" },
+  { id: "unlock_recruit_3", label: "Chapter 3-1 Clear", desc: "Unlock Emberknight, Bramblegor, Tidecaller & Sylvana", questId: "q_3_1", species: ["emberknight", "bramblegor", "tidecaller", "sylvana"] },
+  { id: "unlock_summon", label: "Chapter 3-1 / Lv.4", desc: "Unlock Summon & Fusion Altar", minLevel: 4, questId: "q_3_1", feature: "SUMMON" },
+  { id: "unlock_recruit_4", label: "Chapter 4-3 Clear", desc: "Unlock Tidewing & Ferncrest", questId: "q_4_3", species: ["tidewing", "ferncrest"] },
+  { id: "unlock_recruit_5", label: "Chapter 5-1 Clear", desc: "Unlock Mossolith & Magmaolith", questId: "q_5_1", species: ["mossolith", "magmaolith"] },
+  { id: "unlock_recruit_6", label: "Chapter 6-1 Clear", desc: "Unlock Mythic Guardians (Yali, Makara, Garuda, Kaliya)", questId: "q_6_1", species: ["yali", "makara", "garuda", "kaliya"] },
+]);
+
+export const getXpForNextLevel = (level) => Math.round(100 * Math.pow(level, 1.35));
+export const getPlayerXpForNextLevel = (level) => Math.round(120 * Math.pow(Math.max(1, level), 1.4));
+
+function normalizeSkillSlot(slotType = "basic") {
+  const s = String(slotType).toLowerCase();
+  return s === "medium" ? "medium" : (s === "advanced" || s === "special") ? "advanced" : "basic";
+}
+
+function hydrateMonster(m) {
+  const spec = MONSTER_SPECIES[m.speciesId] || {};
+  const advRank = Math.max(1, m.skillRanks?.advanced || 1, m.skillRanks?.special || 1);
+  m.category = m.category || spec.category || "ATTACK";
+  m.title = m.title || spec.title || "";
+  m.lore = m.lore || spec.lore || "";
+  m.sprite = m.sprite || spec.sprite || "";
+  m.basicSkillId = m.basicSkillId || spec.basicSkillId;
+  m.mediumSkillId = m.mediumSkillId || spec.mediumSkillId;
+  m.advancedSkillId = m.advancedSkillId || spec.advancedSkillId || m.specialSkillId;
+  m.specialSkillId = m.specialSkillId || spec.specialSkillId || m.advancedSkillId;
+  m.stars = Math.max(1, Math.min(5, m.stars || 1));
+  m.skillRanks = {
+    basic: Math.max(1, m.skillRanks?.basic || 1),
+    medium: Math.max(1, m.skillRanks?.medium || 1),
+    advanced: advRank,
+    special: advRank,
+  };
+  return m;
+}
+
+export function ensurePlayerProfile(saveData) {
+  if (!saveData) return saveData;
+  if (!saveData.profile || typeof saveData.profile !== "object") {
+    saveData.profile = {
+      name: "Warden",
+      title: "Fledgling Keeper",
+      level: 1,
+      xp: 0,
+      battlesWon: 0,
+      totalDamageDealt: 0,
+      createdAt: new Date().toISOString(),
+      lastSavedAt: new Date().toISOString(),
+    };
+  }
+  saveData.profile.level = Math.max(1, saveData.profile.level || 1);
+  saveData.profile.xp = Math.max(0, saveData.profile.xp || 0);
+  saveData.profile.battlesWon = Math.max(0, saveData.profile.battlesWon || 0);
+  if (!Array.isArray(saveData.unlockedSpecies)) {
+    const fromRoster = Array.isArray(saveData.roster) && saveData.roster.length
+      ? saveData.roster.map((m) => m.speciesId)
+      : [...STARTER_SPECIES];
+    saveData.unlockedSpecies = [...new Set([...STARTER_SPECIES, ...fromRoster])];
+  }
+  if (!saveData.unlockedFeatures || typeof saveData.unlockedFeatures !== "object") {
+    const cleared = new Set(saveData.completedQuests || []);
+    const lv = saveData.profile.level;
+    saveData.unlockedFeatures = {
+      RUNES: cleared.has("q_2_1") || lv >= 3 || (saveData.runes || []).length > 0,
+      SUMMON: cleared.has("q_3_1") || lv >= 4 || (saveData.spareMonsters || []).length > 0,
+      RAIDS: cleared.has("q_3_1") || lv >= 4,
+      BATCH_FARM: cleared.size > 0,
+    };
+  }
+  return saveData;
+}
+
+function getWardenTitleForLevel(level) {
+  if (level >= 12) return "Mythic Sovereign";
+  if (level >= 8) return "Sanctum Champion";
+  if (level >= 5) return "Elemental Tactician";
+  if (level >= 3) return "Squad Warden";
+  return "Fledgling Keeper";
+}
+
+export function grantPlayerProfileXp(saveData, xpAmount) {
+  ensurePlayerProfile(saveData);
+  const gain = Math.max(0, Math.round(xpAmount || 0));
+  if (gain <= 0) return null;
+  const p = saveData.profile;
+  const oldLevel = p.level;
+  p.xp += gain;
+  while (p.xp >= getPlayerXpForNextLevel(p.level)) {
+    p.xp -= getPlayerXpForNextLevel(p.level);
+    p.level += 1;
+  }
+  if (p.level > oldLevel) {
+    p.title = getWardenTitleForLevel(p.level);
+    const newlyUnlocked = syncProfileUnlocks(saveData);
+    return { oldLevel, newLevel: p.level, title: p.title, newlyUnlocked };
+  }
+  return null;
+}
+
+export function unlockSpeciesIntoRoster(saveData, speciesId, startLevel = 1) {
+  ensurePlayerProfile(saveData);
+  if (!MONSTER_SPECIES[speciesId]) return null;
+  if (!saveData.unlockedSpecies.includes(speciesId)) {
+    saveData.unlockedSpecies.push(speciesId);
+  }
+  const existing = saveData.roster.find((m) => m.speciesId === speciesId);
+  if (existing) return null;
+  const slot = saveData.roster.length % MAX_TEAM_SIZE;
+  const inst = hydrateMonster(createMonsterInstance(speciesId, Math.max(1, startLevel), slot, `p_${speciesId}`));
+  saveData.roster.push(inst);
+  return inst;
+}
+
+export function syncProfileUnlocks(saveData) {
+  ensurePlayerProfile(saveData);
+  const cleared = new Set(saveData.completedQuests || []);
+  const lv = saveData.profile.level;
+  const unlocks = [];
+
+  if (!saveData.unlockedFeatures.BATCH_FARM && cleared.size > 0) {
+    saveData.unlockedFeatures.BATCH_FARM = true;
+    unlocks.push({ type: "FEATURE", key: "BATCH_FARM", label: "x3 Auto-Farm Unlocked" });
+  }
+  if (!saveData.unlockedFeatures.RUNES && (cleared.has("q_2_1") || lv >= 3)) {
+    saveData.unlockedFeatures.RUNES = true;
+    unlocks.push({ type: "FEATURE", key: "RUNES", label: "Rune Altar & Forge Unlocked" });
+  }
+  if (!saveData.unlockedFeatures.SUMMON && (cleared.has("q_3_1") || lv >= 4)) {
+    saveData.unlockedFeatures.SUMMON = true;
+    saveData.unlockedFeatures.RAIDS = true;
+    unlocks.push({ type: "FEATURE", key: "SUMMON", label: "Summon Altar & Dungeon Raids Unlocked" });
+  }
+
+  for (const ms of PROFILE_MILESTONES) {
+    const met = (ms.questId && cleared.has(ms.questId)) || (ms.minLevel && lv >= ms.minLevel);
+    if (!met || !Array.isArray(ms.species)) continue;
+    const recruitLv = Math.max(1, Math.min(lv, 4));
+    for (const spId of ms.species) {
+      const added = unlockSpeciesIntoRoster(saveData, spId, recruitLv);
+      if (added) unlocks.push({ type: "MONSTER", speciesId: spId, name: added.name });
+    }
+  }
+  return unlocks;
+}
+
+export function getSkillRank(monster, slotType = "basic") {
+  const key = normalizeSkillSlot(slotType);
+  const ranks = monster?.skillRanks;
+  if (!ranks) return 1;
+  if (key === "advanced") return Math.max(1, ranks.advanced || 1, ranks.special || 1);
+  return Math.max(1, ranks[key] || 1);
+}
+
+export const getSkillUpgradeCost = (rank = 1) => 25 * Math.max(1, rank);
+export const getScaledSkillPower = (basePower, rank = 1) => Number((basePower * (1 + 0.1 * (Math.max(1, rank) - 1))).toFixed(3));
+
+export function upgradeMonsterSkill(saveData, monsterUid, slotType = "basic") {
+  const key = normalizeSkillSlot(slotType);
+  const monster = saveData?.roster?.find((m) => m.uid === monsterUid);
+  if (!monster) return { ok: false, reason: "NOT_FOUND" };
+
+  hydrateMonster(monster);
+  const currentRank = getSkillRank(monster, key);
+  const cost = getSkillUpgradeCost(currentRank);
+  if ((saveData.shards || 0) < cost) {
+    return { ok: false, reason: "INSUFFICIENT_SHARDS", cost };
+  }
+
+  saveData.shards -= cost;
+  monster.skillRanks[key] = currentRank + 1;
+  if (key === "advanced") monster.skillRanks.special = monster.skillRanks.advanced;
+  return { ok: true, uid: monster.uid, slot: key, newRank: monster.skillRanks[key], cost };
+}
+
+export function grantXpToMonster(monster, xpAmount) {
+  if (!monster) return null;
+  const gain = Math.max(0, Math.round(xpAmount || 0));
+  if (gain <= 0) return null;
+  const oldLevel = monster.level;
+  monster.xp += gain;
+  while (monster.xp >= getXpForNextLevel(monster.level)) {
+    monster.xp -= getXpForNextLevel(monster.level);
+    monster.level += 1;
+  }
+  if (monster.level > oldLevel) {
+    recalculateMonsterStats(monster);
+    return {
+      uid: monster.uid,
+      name: monster.name,
+      oldLevel,
+      newLevel: monster.level,
+      stats: { ...monster.stats },
+    };
+  }
+  return null;
+}
+
+export function applyQuestRewardsWithBench(saveData, questOrId, deployedUids = [], survivingUids = deployedUids, rng = Math.random) {
+  ensurePlayerProfile(saveData);
+  ensureRuneAndQuestState(saveData);
+  const quest = typeof questOrId === "string"
+    ? QUESTS.find((q) => q.id === questOrId) || { id: questOrId, rewards: { xp: 0, shards: 0 } }
+    : questOrId;
+  const mult = quest?.xpMultiplier || 1;
+  const baseShare = Math.round(((quest?.rewards?.xp || 0) * mult) / Math.max(1, deployedUids.length));
+  const survivorXp = Math.round(baseShare * 1.15);
+  const benchShare = Math.round(baseShare * 0.25);
+  const isRepeat = Boolean(quest?.id && saveData.completedQuests.includes(quest.id));
+  const rawShards = quest?.rewards?.shards || 0;
+  const repeatFactor = quest?.mode === "XP_FARM" ? 0.75 : 0.5;
+  const shardsEarned = rawShards <= 0 ? 0 : isRepeat ? Math.max(1, Math.round(rawShards * repeatFactor)) : rawShards;
+  const levelUps = [];
+
+  saveData.shards = (saveData.shards || 0) + shardsEarned;
+  saveData.profile.battlesWon += 1;
+  if (quest?.id && !saveData.completedQuests.includes(quest.id)) saveData.completedQuests.push(quest.id);
+
+  const playerXpEarned = Math.max(25, Math.round((quest?.rewards?.xp || 80) * (isRepeat ? 0.45 : 0.85)));
+  const profileLevelUp = grantPlayerProfileXp(saveData, playerXpEarned);
+  const newUnlocks = syncProfileUnlocks(saveData);
+  if (profileLevelUp?.newlyUnlocked?.length) {
+    for (const u of profileLevelUp.newlyUnlocked) {
+      if (!newUnlocks.some((x) => x.label === u.label && x.speciesId === u.speciesId)) newUnlocks.push(u);
+    }
+  }
+
+  const drop = saveData.unlockedFeatures.RUNES ? rollBattleRuneDrop(quest, rng) : { dustEarned: 12, runes: [] };
+  saveData.runeDust = (saveData.runeDust || 0) + (drop.dustEarned || 0);
+  const droppedList = Array.isArray(drop.runes) && drop.runes.length ? drop.runes : (drop.dropped && drop.rune ? [drop.rune] : []);
+  for (const r of droppedList) saveData.runes.push(r);
+
+  const deployedSet = new Set(deployedUids);
+  const survivingSet = new Set(survivingUids);
+  for (const m of saveData.roster) {
+    const isDeployed = deployedSet.has(m.uid);
+    const up = grantXpToMonster(m, isDeployed ? (survivingSet.has(m.uid) ? survivorXp : baseShare) : benchShare);
+    if (up) levelUps.push({ ...up, isBench: !isDeployed });
+  }
+
+  return {
+    xpPerMonster: baseShare,
+    survivorXp,
+    benchShare,
+    shardsEarned,
+    dustEarned: drop.dustEarned || 0,
+    runeDrop: droppedList[0] || null,
+    runeDrops: droppedList,
+    isRepeat,
+    levelUps,
+    playerXpEarned,
+    profileLevelUp,
+    newUnlocks,
+  };
+}
+
+export function spendShardsForXp(saveData, monsterUid, shardCost = 20, xpGrant = 180) {
+  if ((saveData.shards || 0) < shardCost) {
+    return { ok: false, reason: "INSUFFICIENT_SHARDS", cost: shardCost };
+  }
+  const monster = saveData.roster.find((m) => m.uid === monsterUid);
+  if (!monster) return { ok: false, reason: "NOT_FOUND" };
+
+  saveData.shards -= shardCost;
+  const levelUp = grantXpToMonster(monster, xpGrant);
+  grantPlayerProfileXp(saveData, 10);
+  return { ok: true, uid: monster.uid, xpGrant, levelUp, cost: shardCost };
+}
+
+/**
+ * Creates a fresh starter profile: starts small with 4 core elemental monsters,
+ * Player Lv.1, 30 Shards, and progressive feature/monster unlocks as chapters clear.
+ */
+export function createDefaultSaveData() {
+  const roster = [
+    createMonsterInstance("ignisaur", 1, 0, "p_ignisaur"),
+    createMonsterInstance("tidalfang", 1, 1, "p_tidalfang"),
+    createMonsterInstance("coralisk", 1, 2, "p_coralisk"),
+    createMonsterInstance("floramoth", 1, 3, "p_floramoth"),
+  ].map(hydrateMonster);
+
+  return ensurePlayerProfile(ensureRuneAndQuestState({
+    version: 2,
+    profile: {
+      name: "Warden",
+      title: "Fledgling Keeper",
+      level: 1,
+      xp: 0,
+      battlesWon: 0,
+      totalDamageDealt: 0,
+      createdAt: new Date().toISOString(),
+      lastSavedAt: new Date().toISOString(),
+    },
+    unlockedSpecies: [...STARTER_SPECIES],
+    unlockedFeatures: {
+      RUNES: false,
+      SUMMON: false,
+      RAIDS: false,
+      BATCH_FARM: false,
+    },
+    shards: 30,
+    runeDust: 40,
+    completedQuests: [],
+    summonState: { pity: 0, totalPulls: 0 },
+    spareMonsters: [],
+    roster,
+    activePresetIndex: 0,
+    squadPresets: [
+      { name: "Starter Vanguard", slots: ["p_ignisaur", "p_tidalfang", "p_coralisk", "p_floramoth"] },
+      { name: "Squad II", slots: ["p_ignisaur", "p_tidalfang", "p_coralisk", "p_floramoth"] },
+      { name: "Squad III", slots: ["p_ignisaur", "p_tidalfang", "p_coralisk", "p_floramoth"] },
+      { name: "Squad IV", slots: ["p_ignisaur", "p_tidalfang", "p_coralisk", "p_floramoth"] },
+    ],
+  }));
+}
+
+export function getDeployedSquad(saveData, presetIndex = saveData.activePresetIndex) {
+  ensurePlayerProfile(saveData);
+  ensureRuneAndQuestState(saveData);
+  const preset = saveData.squadPresets[presetIndex] || saveData.squadPresets[0];
+  const squad = [];
+  for (let slot = 0; slot < MAX_TEAM_SIZE; slot++) {
+    const monster = saveData.roster.find((m) => m.uid === preset.slots[slot]);
+    if (monster) {
+      hydrateMonster(monster);
+      squad.push(applyRuneBonusesToUnit({
+        ...monster,
+        slot,
+        skillRanks: { ...monster.skillRanks },
+        stats: { ...monster.stats, hp: monster.stats.maxHp },
+        statuses: [],
+      }, saveData.runes));
+    }
+  }
+  return squad;
+}
+
+export function assignSquadSlot(saveData, presetIndex, slot, monsterUid) {
+  if (slot < 0 || slot >= MAX_TEAM_SIZE) return;
+  const preset = saveData.squadPresets[presetIndex];
+  if (!preset) return;
+
+  const existingIdx = preset.slots.indexOf(monsterUid);
+  if (existingIdx !== -1) {
+    preset.slots[existingIdx] = preset.slots[slot] || null;
+  }
+  preset.slots[slot] = monsterUid;
+}
+
+export function applyQuestRewards(saveData, questId, deployedUids, rewards) {
+  const shareCount = Math.max(1, deployedUids.length);
+  const xpPerMonster = Math.round((rewards.xp || 0) / shareCount);
+  const levelUps = [];
+
+  saveData.shards = (saveData.shards || 0) + (rewards.shards || 0);
+  if (questId && !saveData.completedQuests.includes(questId)) {
+    saveData.completedQuests.push(questId);
+  }
+
+  for (const uid of deployedUids) {
+    const monster = saveData.roster.find((m) => m.uid === uid);
+    if (!monster) continue;
+    const up = grantXpToMonster(monster, xpPerMonster);
+    if (up) levelUps.push(up);
+  }
+
+  return { xpPerMonster, shardsEarned: rewards.shards || 0, levelUps };
+}
+
+export function recalculateMonsterStats(monster) {
+  const spec = MONSTER_SPECIES[monster.speciesId];
+  if (!spec) return;
+  const lvlOffset = Math.max(0, monster.level - 1);
+  const starMult = 1 + 0.12 * Math.max(0, (monster.stars || 1) - 1);
+
+  monster.stats.maxHp = Math.round((spec.baseStats.maxHp + spec.growth.maxHp * lvlOffset) * starMult);
+  monster.stats.hp = monster.stats.maxHp;
+  monster.stats.atk = Math.round((spec.baseStats.atk + spec.growth.atk * lvlOffset) * starMult);
+  monster.stats.def = Math.round((spec.baseStats.def + spec.growth.def * lvlOffset) * starMult);
+  monster.stats.spd = Math.round((spec.baseStats.spd + spec.growth.spd * lvlOffset) * starMult);
+}
+
+export function saveGame(saveData, storage = globalThis.localStorage) {
+  if (!storage || !saveData) return;
+  ensurePlayerProfile(saveData);
+  saveData.profile.lastSavedAt = new Date().toISOString();
+  storage.setItem(STORAGE_KEY, JSON.stringify(saveData));
+}
+
+export function loadGame(storage = globalThis.localStorage) {
+  if (!storage) return createDefaultSaveData();
+  try {
+    const raw = storage.getItem(STORAGE_KEY);
+    if (!raw) {
+      const fresh = createDefaultSaveData();
+      saveGame(fresh, storage);
+      return fresh;
+    }
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed?.roster)) {
+      for (const m of parsed.roster) hydrateMonster(m);
+    }
+    if (!parsed.summonState) parsed.summonState = { pity: 0, totalPulls: 0 };
+    if (!Array.isArray(parsed.spareMonsters)) parsed.spareMonsters = [];
+    ensurePlayerProfile(parsed);
+    ensureRuneAndQuestState(parsed);
+    syncProfileUnlocks(parsed);
+    return parsed;
+  } catch {
+    return createDefaultSaveData();
+  }
+}

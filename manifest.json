@@ -1,0 +1,19 @@
+{
+  "name": "Monster RPS RPG",
+  "short_name": "Monster RPS",
+  "description": "4v4 tactical monster RPG PWA with 3-tier turn-unlocked skills and elemental resonance.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0d1117",
+  "theme_color": "#161b22",
+  "icons": [
+    {
+      "src": "./assets/monsters/garuda.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

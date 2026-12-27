@@ -14,6 +14,9 @@ import {
   PROFILE_MILESTONES,
   saveGame,
   replaceSaveDataInPlace,
+  getAutoBackupMeta,
+  restoreAutoBackupInPlace,
+  writeAutoBackupSnapshot,
 } from "../engine/progression.js";
 import {
   getDriveSyncStatus,
@@ -24,6 +27,7 @@ import {
   disconnectDrive,
   exportSaveJsonFile,
   parseImportedSaveJson,
+  startPeriodicAutoBackup,
 } from "../cloud/driveSync.js";
 import { claimIdleRewards } from "../engine/idleFarm.js";
 import { renderFormationGrid, renderMonsterDeck, renderRuneEquipModal, renderTotemTriadStage } from "./monsterCard.js";
@@ -333,6 +337,9 @@ export class MetaScreens {
     const savedTime = prof.lastSavedAt ? new Date(prof.lastSavedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "Just now";
     const cloud = getDriveSyncStatus();
     const cloudTime = cloud.lastSyncedAt ? new Date(cloud.lastSyncedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "Never";
+    const autoBak = getAutoBackupMeta();
+    const autoBakTime = autoBak.savedAt ? new Date(autoBak.savedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "None yet";
+    startPeriodicAutoBackup(() => saveData, writeAutoBackupSnapshot);
 
     return `
       <div class="drawer-backdrop" data-close-profile="1">
@@ -358,7 +365,7 @@ export class MetaScreens {
             <div class="drawer-bonus-bar cloud-sync-box">
               <div class="drawer-sec-hdr">
                 <span>☁ GOOGLE DRIVE CLOUD SYNC</span>
-                <span class="cloud-status-pill ${cloud.connected ? "is-on" : ""}">${cloud.syncing ? "SYNCING..." : cloud.connected ? `LINKED · ${cloudTime}` : "LOCAL ONLY"}</span>
+                <span class="cloud-status-pill ${cloud.connected ? "is-on" : ""}">${!cloud.online ? "OFFLINE · LOCAL" : cloud.syncing ? "SYNCING..." : cloud.connected ? `LINKED · ${cloudTime}` : "LOCAL ONLY"}</span>
               </div>
               <div class="xp-line" style="margin-top:4px">Stores a private <code>monster_dhamasha_save.json</code> in your Google Drive AppData folder (offline-first).</div>
               <div style="display:flex;gap:6px;margin-top:7px">
@@ -386,10 +393,14 @@ export class MetaScreens {
                   <li>Paste the Client ID above (no secret needed) and tap <strong>Connect</strong>.</li>
                 </ol>
               </details>
-              <div class="drawer-sec-hdr" style="margin-top:9px"><span>💾 OFFLINE JSON BACKUP</span><span class="q-meta">Zero Setup</span></div>
+              <div class="drawer-sec-hdr" style="margin-top:9px">
+                <span>💾 AUTO-BACKUP &amp; JSON</span>
+                <span class="q-meta">${autoBak.exists ? `Snapshot ${autoBakTime} (${autoBak.reason})` : "No snapshot yet"}</span>
+              </div>
               <div class="cloud-btn-row">
-                <button class="btn-shard-upg" id="btn-export-json">⬇ EXPORT .JSON</button>
-                <button class="btn-shard-upg" id="btn-import-json">⬆ IMPORT .JSON</button>
+                <button class="btn-shard-upg" id="btn-restore-auto-backup" ${autoBak.exists ? "" : "disabled"}>↺ Restore Auto-Backup</button>
+                <button class="btn-shard-upg" id="btn-export-json">⬇ Download JSON Backup</button>
+                <button class="btn-shard-upg" id="btn-import-json">⬆ Import JSON</button>
                 <input id="inp-import-json" type="file" accept="application/json,.json" style="display:none" />
               </div>
               ${this.backupMsg ? `<div class="forge-msg" style="margin-top:6px">${this.backupMsg}</div>` : ""}
@@ -595,9 +606,20 @@ export class MetaScreens {
       disconnectDrive();
       this.showHub(saveData);
     });
+    this.root.querySelector("#btn-restore-auto-backup")?.addEventListener("click", () => {
+      const res = restoreAutoBackupInPlace(saveData);
+      if (res.ok) {
+        this.handlers.onSaveChanged?.();
+        const ts = res.savedAt ? new Date(res.savedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "latest";
+        this.backupMsg = `Restored Auto-Backup (${ts} · Lv.${res.level}, ${res.rosterCount} Spirits)!`;
+      } else {
+        this.backupMsg = res.error || "Auto-backup restore failed.";
+      }
+      this.showHub(saveData);
+    });
     this.root.querySelector("#btn-export-json")?.addEventListener("click", () => {
       exportSaveJsonFile(saveData);
-      this.backupMsg = "Exported Monster Dhamasha .json backup!";
+      this.backupMsg = "Downloaded Monster Dhamasha JSON backup!";
       this.showHub(saveData);
     });
     this.root.querySelector("#btn-import-json")?.addEventListener("click", () => {

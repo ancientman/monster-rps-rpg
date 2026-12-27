@@ -6,9 +6,11 @@
 
 const CLIENT_ID_KEY = "monster_dhamasha_gdrive_client_id";
 const SYNC_META_KEY = "monster_dhamasha_gdrive_meta";
+export const AUTO_BACKUP_KEY = "monster_dhamasha_auto_backup_v1";
 const CLOUD_FILE_NAME = "monster_dhamasha_save.json";
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.appdata";
 const GIS_SRC = "https://accounts.google.com/gsi/client";
+const SESSION_EXPIRED_MSG = "Session expired — local save kept. Tap Connect to re-sync.";
 
 // Pre-configured Google Cloud OAuth 2.0 Web Client ID for Monster Dhamasha.
 export const DEFAULT_GDRIVE_CLIENT_ID = "669053413919-6883tqg5f7n0kf4i0h8srodtja0covpr.apps.googleusercontent.com";
@@ -18,6 +20,7 @@ let tokenExpiresAt = 0;
 let cachedFileId = null;
 let gisLoadPromise = null;
 let debounceTimer = null;
+let periodicBackupTimer = null;
 
 const status = {
   connected: false,
@@ -44,13 +47,41 @@ export function setDriveClientId(id = "") {
 }
 
 export function getDriveSyncStatus() {
+  if (status.connected && (!accessToken || Date.now() >= tokenExpiresAt - 15000)) {
+    clearExpiredSession();
+  }
   const validToken = Boolean(accessToken && Date.now() < tokenExpiresAt - 15000);
+  const online = typeof navigator === "undefined" ? true : navigator.onLine !== false;
   return {
     ...status,
+    online,
     connected: status.connected && validToken,
     clientId: getDriveClientId(),
     origin: typeof location !== "undefined" ? location.origin : "",
   };
+}
+
+function clearExpiredSession() {
+  clearTimeout(debounceTimer);
+  accessToken = null;
+  tokenExpiresAt = 0;
+  cachedFileId = null;
+  status.connected = false;
+  status.error = "";
+  status.lastMessage = SESSION_EXPIRED_MSG;
+}
+
+function makeHttpError(label, resStatus) {
+  const err = new Error(`${label} (HTTP ${resStatus}).`);
+  err.httpStatus = resStatus;
+  return err;
+}
+
+function isTokenExpiredError(err) {
+  const code = Number(err?.httpStatus || err?.status || 0);
+  if (code === 401 || code === 403) return true;
+  const msg = String(err?.message || "").toLowerCase();
+  return msg.includes("401") || msg.includes("403") || msg.includes("expired") || msg.includes("invalid_token") || msg.includes("unauthorized");
 }
 
 function saveMeta() {
@@ -112,7 +143,7 @@ async function findCloudFile(token) {
   const q = encodeURIComponent(`name='${CLOUD_FILE_NAME}' and trashed=false`);
   const url = `https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,name,modifiedTime)&pageSize=1`;
   const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
-  if (!res.ok) throw new Error(`Drive lookup failed (HTTP ${res.status}).`);
+  if (!res.ok) throw makeHttpError("Drive lookup failed", res.status);
   const json = await res.json();
   const file = json.files?.[0] || null;
   cachedFileId = file?.id || null;
@@ -122,7 +153,7 @@ async function findCloudFile(token) {
 async function downloadCloudSave(token, fileId) {
   const url = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`;
   const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
-  if (!res.ok) throw new Error(`Drive download failed (HTTP ${res.status}).`);
+  if (!res.ok) throw makeHttpError("Drive download failed", res.status);
   return res.json();
 }
 
@@ -135,7 +166,7 @@ async function uploadCloudSave(token, saveData, existingFileId = null) {
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       body: bodyJson,
     });
-    if (!res.ok) throw new Error(`Drive update failed (HTTP ${res.status}).`);
+    if (!res.ok) throw makeHttpError("Drive update failed", res.status);
     return existingFileId;
   }
 
@@ -149,7 +180,7 @@ async function uploadCloudSave(token, saveData, existingFileId = null) {
     headers: { Authorization: `Bearer ${token}`, "Content-Type": `multipart/related; boundary=${boundary}` },
     body: multipart,
   });
-  if (!res.ok) throw new Error(`Drive create failed (HTTP ${res.status}).`);
+  if (!res.ok) throw makeHttpError("Drive create failed", res.status);
   const created = await res.json();
   cachedFileId = created.id || null;
   return cachedFileId;
@@ -162,6 +193,11 @@ function scoreSaveProgress(data) {
 }
 
 export async function connectAndSyncDrive(localSave, applyRemote) {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    status.error = "";
+    status.lastMessage = "Offline — local save kept safely on this device.";
+    return { ok: false, offline: true, message: status.lastMessage };
+  }
   status.syncing = true;
   status.error = "";
   try {
@@ -186,7 +222,11 @@ export async function connectAndSyncDrive(localSave, applyRemote) {
     saveMeta();
     return { ok: true, action, message: status.lastMessage };
   } catch (err) {
-    status.error = err?.message || "Google Drive sync failed.";
+    if (isTokenExpiredError(err)) {
+      clearExpiredSession();
+      return { ok: false, expired: true, message: status.lastMessage };
+    }
+    status.error = err?.message || "Google Drive sync failed — local save kept.";
     return { ok: false, error: status.error };
   } finally {
     status.syncing = false;
@@ -194,8 +234,13 @@ export async function connectAndSyncDrive(localSave, applyRemote) {
 }
 
 export async function pushSaveToDrive(localSave, { silent = false } = {}) {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    if (!silent) { status.error = ""; status.lastMessage = "Offline — local save kept safely on this device."; }
+    return { ok: false, offline: true };
+  }
   if (!accessToken || Date.now() >= tokenExpiresAt - 15000) {
-    if (silent) return { ok: false, reason: "NOT_CONNECTED" };
+    if (status.connected) clearExpiredSession();
+    if (silent) return { ok: false, expired: true, reason: "SESSION_EXPIRED" };
   }
   status.syncing = true;
   status.error = "";
@@ -208,7 +253,11 @@ export async function pushSaveToDrive(localSave, { silent = false } = {}) {
     saveMeta();
     return { ok: true, message: status.lastMessage };
   } catch (err) {
-    if (!silent) status.error = err?.message || "Upload failed.";
+    if (isTokenExpiredError(err)) {
+      clearExpiredSession();
+      return { ok: false, expired: true, message: status.lastMessage };
+    }
+    if (!silent) status.error = err?.message || "Upload failed — local save kept.";
     return { ok: false, error: err?.message };
   } finally {
     status.syncing = false;
@@ -216,6 +265,11 @@ export async function pushSaveToDrive(localSave, { silent = false } = {}) {
 }
 
 export async function pullSaveFromDrive(applyRemote) {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    status.error = "";
+    status.lastMessage = "Offline — local save kept safely on this device.";
+    return { ok: false, offline: true };
+  }
   status.syncing = true;
   status.error = "";
   try {
@@ -232,7 +286,11 @@ export async function pullSaveFromDrive(applyRemote) {
     saveMeta();
     return { ok: true, message: status.lastMessage };
   } catch (err) {
-    status.error = err?.message || "Cloud pull failed.";
+    if (isTokenExpiredError(err)) {
+      clearExpiredSession();
+      return { ok: false, expired: true, message: status.lastMessage };
+    }
+    status.error = err?.message || "Cloud pull failed — local save kept.";
     return { ok: false, error: status.error };
   } finally {
     status.syncing = false;
@@ -240,11 +298,26 @@ export async function pullSaveFromDrive(applyRemote) {
 }
 
 export function scheduleDebouncedDriveUpload(localSave, delayMs = 10000) {
-  if (!status.connected || !accessToken || Date.now() >= tokenExpiresAt - 20000) return;
+  if (status.connected && (!accessToken || Date.now() >= tokenExpiresAt - 20000)) {
+    clearExpiredSession();
+    return;
+  }
+  if (!status.connected || !accessToken) return;
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return;
   clearTimeout(debounceTimer);
   debounceTimer = setTimeout(() => {
-    pushSaveToDrive(localSave, { silent: true });
+    pushSaveToDrive(localSave, { silent: true }).catch(() => {});
   }, delayMs);
+}
+
+export function startPeriodicAutoBackup(getSaveData, writeSnapshotFn, intervalMs = 5 * 60 * 1000) {
+  if (periodicBackupTimer || typeof setInterval !== "function") return false;
+  periodicBackupTimer = setInterval(() => {
+    if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+    const data = typeof getSaveData === "function" ? getSaveData() : null;
+    if (data && typeof writeSnapshotFn === "function") writeSnapshotFn(data, "periodic");
+  }, intervalMs);
+  return true;
 }
 
 export function disconnectDrive() {

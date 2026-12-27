@@ -573,9 +573,106 @@ export function recalculateMonsterStats(monster) {
   monster.stats.spd = Math.round((spec.baseStats.spd + spec.growth.spd * lvlOffset) * starMult);
 }
 
+export const AUTO_BACKUP_KEY = "monster_dhamasha_auto_backup_v1";
+const AUTO_BACKUP_INTERVAL_MS = 5 * 60 * 1000;
+
 let _activeSaveRef = null;
 let _lifecycleBound = false;
+let _backupTimerId = null;
+let _lastBackupMs = 0;
+let _lastMilestoneSig = "";
 const _seededStorages = new WeakSet();
+
+function getMilestoneSignature(saveData) {
+  const wins = saveData?.profile?.battlesWon || 0;
+  const pulls = saveData?.summonState?.totalPulls || 0;
+  const runes = saveData?.runes?.length || 0;
+  const cleared = saveData?.completedQuests?.length || 0;
+  return `${wins}|${pulls}|${runes}|${cleared}`;
+}
+
+export function writeAutoBackupSnapshot(saveData, reason = "periodic", storage = globalThis.localStorage) {
+  if (!saveData || !storage) return null;
+  try {
+    const savedAt = new Date().toISOString();
+    const payload = {
+      version: 1,
+      savedAt,
+      reason,
+      level: saveData.profile?.level || 1,
+      rosterCount: saveData.roster?.length || 0,
+      battlesWon: saveData.profile?.battlesWon || 0,
+      data: saveData,
+    };
+    storage.setItem(AUTO_BACKUP_KEY, JSON.stringify(payload));
+    _lastBackupMs = Date.now();
+    _lastMilestoneSig = getMilestoneSignature(saveData);
+    return { ok: true, savedAt, reason };
+  } catch {
+    return null;
+  }
+}
+
+export function getAutoBackupMeta(storage = globalThis.localStorage) {
+  if (!storage) return { exists: false };
+  try {
+    const raw = storage.getItem(AUTO_BACKUP_KEY);
+    if (!raw) return { exists: false };
+    const snap = JSON.parse(raw);
+    if (!snap?.data || !Array.isArray(snap.data.roster)) return { exists: false };
+    return {
+      exists: true,
+      savedAt: snap.savedAt || snap.data.profile?.lastSavedAt || null,
+      reason: snap.reason || "auto",
+      level: snap.level || snap.data.profile?.level || 1,
+      rosterCount: snap.rosterCount || snap.data.roster.length,
+      battlesWon: snap.battlesWon || snap.data.profile?.battlesWon || 0,
+    };
+  } catch {
+    return { exists: false };
+  }
+}
+
+export function restoreAutoBackupInPlace(targetSave, storage = globalThis.localStorage) {
+  if (!targetSave || !storage) return { ok: false, error: "Auto-backup storage unavailable." };
+  try {
+    const raw = storage.getItem(AUTO_BACKUP_KEY);
+    if (!raw) return { ok: false, error: "No auto-backup snapshot saved yet." };
+    const snap = JSON.parse(raw);
+    if (!snap?.data || !Array.isArray(snap.data.roster) || !Array.isArray(snap.data.squadPresets)) {
+      return { ok: false, error: "Auto-backup snapshot is invalid." };
+    }
+    replaceSaveDataInPlace(targetSave, snap.data, storage);
+    return {
+      ok: true,
+      savedAt: snap.savedAt || null,
+      reason: snap.reason || "auto",
+      level: targetSave.profile?.level || 1,
+      rosterCount: targetSave.roster.length,
+    };
+  } catch {
+    return { ok: false, error: "Failed to restore auto-backup snapshot." };
+  }
+}
+
+function maybeWriteMilestoneOrPeriodicBackup(saveData, storage) {
+  if (!saveData || !storage) return;
+  const sig = getMilestoneSignature(saveData);
+  const now = Date.now();
+  if (!_lastMilestoneSig) {
+    _lastMilestoneSig = sig;
+    if (!storage.getItem(AUTO_BACKUP_KEY)) writeAutoBackupSnapshot(saveData, "initial", storage);
+    return;
+  }
+  if (sig !== _lastMilestoneSig) {
+    const [pw, pp, pr] = _lastMilestoneSig.split("|").map(Number);
+    const [cw, cp, cr] = sig.split("|").map(Number);
+    const reason = cw > pw ? "battle_win" : cp > pp ? "summon" : cr !== pr ? "rune_forge" : "milestone";
+    writeAutoBackupSnapshot(saveData, reason, storage);
+  } else if (now - _lastBackupMs >= AUTO_BACKUP_INTERVAL_MS) {
+    writeAutoBackupSnapshot(saveData, "periodic", storage);
+  }
+}
 
 export function saveGame(saveData, storage = globalThis.localStorage, { force = false } = {}) {
   if (!saveData) return;
@@ -586,6 +683,7 @@ export function saveGame(saveData, storage = globalThis.localStorage, { force = 
   saveData.profile.lastSavedAt = new Date().toISOString();
   storage.setItem(STORAGE_KEY, JSON.stringify(saveData));
   _seededStorages.add(storage);
+  maybeWriteMilestoneOrPeriodicBackup(saveData, storage);
 }
 
 export function autoSave(saveData, storage = globalThis.localStorage) {
@@ -602,6 +700,14 @@ export function registerAutoSaveLifecycle(getSaveData = () => _activeSaveRef, ho
   };
   host.addEventListener("pagehide", flush);
   host.addEventListener("beforeunload", flush);
+  if (!_backupTimerId && typeof host.setInterval === "function") {
+    _backupTimerId = host.setInterval(() => {
+      const data = typeof getSaveData === "function" ? getSaveData() : _activeSaveRef;
+      if (data && storage && storage.getItem(STORAGE_KEY) !== null) {
+        writeAutoBackupSnapshot(data, "periodic", storage);
+      }
+    }, AUTO_BACKUP_INTERVAL_MS);
+  }
   _lifecycleBound = true;
   return true;
 }

@@ -10,8 +10,8 @@ const CLOUD_FILE_NAME = "monster_dhamasha_save.json";
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.appdata";
 const GIS_SRC = "https://accounts.google.com/gsi/client";
 
-// Optional: paste your public Google Cloud OAuth 2.0 Web Client ID here to pre-configure all devices.
-export const DEFAULT_GDRIVE_CLIENT_ID = "";
+// Pre-configured Google Cloud OAuth 2.0 Web Client ID for Monster Dhamasha.
+export const DEFAULT_GDRIVE_CLIENT_ID = "669053413919-6883tqg5f7n0kf4i0h8srodtja0covpr.apps.googleusercontent.com";
 
 let accessToken = null;
 let tokenExpiresAt = 0;

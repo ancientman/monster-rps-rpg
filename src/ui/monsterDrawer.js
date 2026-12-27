@@ -103,7 +103,7 @@ function renderRuneTab(saveData, monster, runes, socketIds, bonuses, activeSocke
     </div>
 
     <div class="drawer-sec-hdr">
-      <span>Tap Vault → Socket ${activeSocket + 1} (${runes.length})</span>
+      <span>Socket ${activeSocket + 1} Vault (${runes.length})</span>
       <button class="btn-forge-mini" data-forge-run="1" ${forgeSelection.length !== 3 ? "disabled" : ""}>Forge 3→1 (${forgeSelection.length}/3)</button>
     </div>
     ${forgeMsg ? `<div class="forge-msg">${forgeMsg}</div>` : ""}

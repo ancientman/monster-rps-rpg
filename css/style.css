@@ -596,43 +596,56 @@ html, body {
 
 /* Rune & Lore Drawer Modal */
 .drawer-backdrop {
-  position: fixed; inset: 0; z-index: 35; background: rgba(5, 9, 15, 0.86); backdrop-filter: blur(4px);
-  display: flex; align-items: flex-end; justify-content: center;
+  position: fixed; inset: 0; z-index: 35; background: rgba(5, 9, 15, 0.84);
+  display: flex; align-items: flex-end; justify-content: center; overscroll-behavior: contain;
 }
 .monster-drawer {
-  width: 100%; max-width: 460px; max-height: 86dvh;
-  background: linear-gradient(180deg, #172538, #0c131d);
-  border-top: 2px solid var(--gold-bright); border-radius: 20px 20px 0 0;
-  padding: 14px 14px calc(16px + var(--sab)); display: flex; flex-direction: column; gap: 10px;
-  box-shadow: 0 -12px 34px rgba(0, 0, 0, 0.85);
-  animation: drawerSlide 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  width: 100%; max-width: 460px; max-height: 86dvh; overflow: hidden;
+  background: linear-gradient(180deg, #152233, #0c131d);
+  border-top: 1.5px solid rgba(212, 175, 55, 0.55); border-radius: 18px 18px 0 0;
+  padding: 0 14px calc(16px + var(--sab)); display: flex; flex-direction: column; gap: 10px;
+  box-shadow: 0 -8px 22px rgba(0, 0, 0, 0.65);
 }
-.drawer-hdr { display: flex; align-items: center; gap: 10px; }
-.drawer-portrait { width: 60px; height: 60px; border-radius: 14px; border: 2px solid var(--gold); background: #0b121c; object-fit: contain; padding: 3px; }
+.drawer-hdr {
+  display: flex; align-items: center; gap: 10px; flex-shrink: 0;
+  margin: 0 -14px; padding: 12px 14px 10px;
+  border-bottom: 1px solid rgba(212, 175, 55, 0.28);
+  background:
+    linear-gradient(180deg, rgba(11, 18, 29, 0.8) 0%, rgba(11, 18, 29, 0.94) 100%),
+    url("../assets/backgrounds/rune_altar_banner.jpg") center 50%/cover no-repeat;
+}
+.drawer-portrait { width: 56px; height: 56px; border-radius: 12px; border: 1.5px solid rgba(212, 175, 55, 0.55); background: #0b121c; object-fit: contain; padding: 3px; }
 .drawer-id { flex: 1; min-width: 0; }
 .drawer-id h2 { font-family: var(--font-display); font-size: 16px; display: flex; align-items: center; gap: 6px; }
-.cat-chip { font-size: 9px; padding: 2px 7px; border-radius: 999px; background: #1d2f45; color: var(--gold-bright); border: 1px solid rgba(255, 224, 130, 0.45); }
+.cat-chip { font-size: 9px; padding: 2px 7px; border-radius: 999px; background: #1d2f45; color: var(--gold-bright); border: 1px solid rgba(255, 224, 130, 0.4); }
 .drawer-title { font-size: 11px; color: var(--gold-bright); font-weight: 700; }
-.drawer-close { width: 30px; height: 30px; border-radius: 999px; border: 1px solid rgba(212, 175, 55, 0.45); background: #1a2a3e; color: #fff; font-weight: 800; cursor: pointer; }
-.drawer-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.drawer-close { width: 30px; height: 30px; border-radius: 999px; border: 1px solid rgba(212, 175, 55, 0.38); background: #182638; color: #fff; font-weight: 800; cursor: pointer; flex-shrink: 0; }
+.drawer-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; flex-shrink: 0; }
 .drawer-tab { padding: 8px; border: 1px solid #2e425b; background: #0f1826; color: #90a4ae; font-size: 11px; font-weight: 800; cursor: pointer; }
 .drawer-tab.active { background: linear-gradient(180deg, #2d496b, #19293e); border-color: var(--gold-bright); color: #fff; }
-.drawer-body { overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 2px; }
-.drawer-sockets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.drawer-body {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y;
+  display: flex; flex-direction: column; gap: 8px; padding-right: 2px;
+}
+.drawer-sockets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; flex-shrink: 0; }
 .drawer-socket {
-  background: #0d1623; border: 2px solid #384e68; border-radius: 12px; padding: 8px 4px; color: #fff;
+  background: #0d1623; border: 1.5px solid #384e68; border-radius: 12px; padding: 8px 4px; color: #fff;
   display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer;
 }
-.drawer-socket.active { box-shadow: 0 0 14px rgba(255, 213, 79, 0.5); background: #1a2a3f; }
+.drawer-socket.active { border-color: var(--gold-bright); background: #1a2a3f; }
 .sock-label { font-size: 8px; color: #90caf9; font-weight: 800; }
 .sock-ico { font-size: 18px; }
 .sock-name { font-size: 9px; color: #cfd8dc; font-weight: 700; }
-.drawer-bonus-bar, .drawer-skill-card, .rune-row { background: rgba(11, 18, 28, 0.92); border: 1px solid rgba(212, 175, 55, 0.28); border-radius: 12px; padding: 8px 10px; }
-.drawer-sec-hdr { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 800; color: var(--gold-bright); }
+.drawer-bonus-bar, .drawer-skill-card, .rune-row { background: rgba(11, 18, 28, 0.92); border: 1px solid rgba(212, 175, 55, 0.24); border-radius: 12px; padding: 8px 10px; }
+.drawer-bonus-bar { flex-shrink: 0; }
+.drawer-sec-hdr { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 800; color: var(--gold-bright); flex-shrink: 0; }
 .btn-forge-mini { background: #4a148c; border: 1px solid #ce93d8; color: #f3e5f5; border-radius: 999px; padding: 4px 9px; font-size: 10px; font-weight: 800; cursor: pointer; }
 .btn-forge-mini:disabled { opacity: 0.4; cursor: not-allowed; }
-.forge-msg { font-size: 11px; font-weight: 700; color: #69f0ae; background: rgba(23, 63, 38, 0.65); padding: 5px 8px; border-radius: 8px; }
-.rune-vault-list { display: flex; flex-direction: column; gap: 6px; }
+.forge-msg { font-size: 11px; font-weight: 700; color: #69f0ae; background: rgba(23, 63, 38, 0.65); padding: 5px 8px; border-radius: 8px; flex-shrink: 0; }
+.rune-vault-list {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y;
+  display: flex; flex-direction: column; gap: 6px;
+}
 .rune-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .rune-row-main { min-width: 0; flex: 1; font-size: 11px; }
 .rune-owner { font-size: 9px; color: #80cbc4; margin-top: 2px; }
@@ -667,9 +680,9 @@ html, body {
 }
 .reveal-ico { font-size: 28px; }
 .reveal-info { font-size: 12px; min-width: 0; }
-.rar-rare { box-shadow: 0 0 16px rgba(79, 195, 247, 0.38); }
-.rar-epic { box-shadow: 0 0 18px rgba(206, 147, 216, 0.48); }
-.rar-mythic { box-shadow: 0 0 22px rgba(255, 213, 79, 0.65); }
+.rar-rare { box-shadow: none; }
+.rar-epic { box-shadow: none; }
+.rar-mythic { box-shadow: none; }
 .rar-pill-rare.active { border-color: #4fc3f7; color: #81d4fa; }
 .rar-pill-epic.active { border-color: #ce93d8; color: #e1bee7; }
 .rar-pill-mythic.active { border-color: #ffd54f; color: #ffe082; }
@@ -691,7 +704,26 @@ html, body {
 .btn-mq-claim.ready {
   background: linear-gradient(180deg, #d7a636, #7a4f0a); border-color: var(--gold-bright); color: #fff; cursor: pointer;
 }
-.rune-cards-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.rune-cards-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
+.rune-vault-hdr {
+  overflow: hidden; border-radius: 14px; margin: 10px 0 8px;
+  border: 1px solid rgba(212, 175, 55, 0.36); background: #0d1522;
+}
+.rune-vault-banner {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  min-height: 44px; padding: 8px 11px;
+  border-bottom: 1px solid rgba(212, 175, 55, 0.22);
+  background:
+    linear-gradient(180deg, rgba(11, 18, 29, 0.8) 0%, rgba(11, 18, 29, 0.92) 100%),
+    url("../assets/backgrounds/rune_altar_banner.jpg") center 50%/cover no-repeat;
+}
+.rune-vault-filters { display: flex; flex-direction: column; gap: 5px; padding: 7px 9px; }
+.rune-filter-scroll {
+  display: flex; gap: 4px; flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 1px;
+}
+.rune-filter-scroll .filter-pill { flex-shrink: 0; padding: 3px 9px; font-size: 9.5px; }
+.rune-vault-filters .filter-bar { gap: 4px; }
+.rune-vault-filters .filter-pill { padding: 3px 9px; font-size: 9.5px; }
 .rune-vault-card {
   background: linear-gradient(160deg, rgba(22, 34, 52, 0.96), rgba(10, 16, 26, 0.98));
   border: 1.5px solid #456; border-radius: 14px; padding: 9px;
@@ -910,26 +942,16 @@ html, body {
 /* Ornate Relic Rune Vault Cards */
 .rune-vault-card {
   position: relative;
-  border-radius: 16px 16px 12px 12px !important;
-  padding: 11px 10px 10px !important;
+  border-radius: 14px !important;
+  padding: 10px 10px 9px !important;
   overflow: hidden;
-  background:
-    radial-gradient(circle at 50% 0%, rgba(255, 224, 130, 0.16), transparent 58%),
-    linear-gradient(165deg, rgba(28, 42, 64, 0.98), rgba(8, 13, 22, 0.99)) !important;
-  border: 1.5px solid rgba(212, 175, 55, 0.45) !important;
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
-    inset 0 1px 0 rgba(255, 240, 190, 0.28),
-    0 10px 22px rgba(0, 0, 0, 0.65) !important;
+  background: linear-gradient(165deg, rgba(22, 34, 52, 0.96), rgba(9, 14, 23, 0.99)) !important;
+  border: 1px solid rgba(212, 175, 55, 0.34) !important;
+  box-shadow: none !important;
+  transition: transform 150ms ease, border-color 150ms ease;
 }
-.rune-vault-card::before {
-  content: "";
-  position: absolute;
-  inset: 3px;
-  border-radius: 13px 13px 9px 9px;
-  pointer-events: none;
-  border: 1px solid rgba(255, 224, 130, 0.16);
-}
+.rune-vault-card:active { transform: scale(0.98); }
+.rune-vault-card::before { display: none; }
 .rune-vault-card.rar-rare {
   border-color: rgba(79, 195, 247, 0.78) !important;
   background:
@@ -1168,88 +1190,77 @@ html, body {
 .btn-explore-pill:active { transform: scale(0.94); }
 
 .totem-stage {
-  position: relative; width: 100%; height: 214px; flex-shrink: 0; border-radius: 16px; overflow: hidden;
-  border: 1.5px solid rgba(212, 175, 55, 0.48);
+  position: relative; width: 100%; height: 118px; flex-shrink: 0; border-radius: 12px; overflow: hidden;
+  border: 1px solid rgba(212, 175, 55, 0.22);
   background:
-    radial-gradient(circle at 50% 54%, color-mix(in srgb, var(--totem-accent, #ffd54f) 20%, transparent), transparent 60%),
-    radial-gradient(circle at 50% 54%, rgba(22, 36, 58, 0.92), rgba(7, 12, 20, 0.99) 76%);
-  box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.85), 0 8px 20px rgba(0, 0, 0, 0.55);
+    radial-gradient(circle at 26% 52%, color-mix(in srgb, var(--totem-accent, #ffd54f) 16%, transparent), transparent 54%),
+    linear-gradient(180deg, rgba(13, 21, 34, 0.82), rgba(9, 15, 24, 0.92));
 }
 .totem-orbit-ring {
-  position: absolute; left: 50%; top: 54%; width: 152px; height: 152px; margin: -76px 0 0 -76px;
-  border-radius: 50%; border: 1.5px dashed rgba(255, 224, 130, 0.34); pointer-events: none;
-  animation: totemOrbit 22s linear infinite;
+  position: absolute; left: 26%; top: 52%; width: 92px; height: 92px; margin: -46px 0 0 -46px;
+  border-radius: 50%; border: 1px dashed rgba(255, 224, 130, 0.16); pointer-events: none;
+  animation: none;
 }
-.totem-beams-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.totem-triad-web { fill: none; stroke: rgba(212, 175, 55, 0.2); stroke-width: 0.7; stroke-dasharray: 2.5 2.5; }
-.totem-beam { stroke-width: 1.1; stroke-dasharray: 2.5 2.5; opacity: 0.45; }
-.totem-beam.is-linked { stroke-width: 2.2; stroke-dasharray: none; opacity: 0.9; animation: beamPulse 2s ease-in-out infinite; }
-.totem-beam.is-selected { stroke-width: 2.8; opacity: 1; }
+.totem-beams-svg { display: none; }
 .totem-center {
-  position: absolute; left: 50%; top: 54%; transform: translate(-50%, -50%);
-  width: 96px; height: 96px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  background: radial-gradient(circle, rgba(255, 240, 190, 0.2), rgba(10, 17, 28, 0.94) 72%);
-  border: 2px solid var(--totem-accent, var(--gold-bright));
-  box-shadow: 0 0 22px rgba(255, 213, 79, 0.35), inset 0 0 14px rgba(0, 0, 0, 0.8);
+  position: absolute; left: 26%; top: 50%; transform: translate(-50%, -50%);
+  width: 96px; height: 96px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: transparent; border: none; box-shadow: none;
 }
-.totem-sprite { width: 70px; height: 70px; object-fit: contain; filter: drop-shadow(0 5px 10px rgba(0, 0, 0, 0.85)); }
+.totem-sprite { width: 88px; height: 88px; object-fit: contain; }
 .totem-core-tag {
-  position: absolute; bottom: -10px; font-size: 8px; font-weight: 900; padding: 2px 7px; border-radius: 999px;
-  background: #0d1624; border: 1px solid rgba(255, 224, 130, 0.65); color: var(--gold-bright); white-space: nowrap;
+  position: absolute; bottom: 0; font-size: 7.5px; font-weight: 800; padding: 1px 6px; border-radius: 999px;
+  background: rgba(11, 18, 28, 0.88); border: 1px solid rgba(212, 175, 55, 0.36); color: var(--gold-bright); white-space: nowrap;
 }
 .totem-node {
-  position: absolute; transform: translate(-50%, -50%); width: 64px; height: 64px; border-radius: 50%;
-  border: 2px dashed #45607d; background: radial-gradient(circle, #18273c, #0a111c);
+  position: absolute; transform: translate(-50%, -50%); width: 46px; height: 46px; border-radius: 50%;
+  border: 1.5px dashed #45607d; background: rgba(13, 22, 34, 0.94);
   color: #fff; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.78), inset 0 2px 6px rgba(0, 0, 0, 0.8);
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: none; transition: transform 150ms ease, border-color 150ms ease, background 150ms ease;
 }
-.totem-node.pos-top { left: 50%; top: 18%; }
-.totem-node.pos-left { left: 16%; top: 74%; }
-.totem-node.pos-right { left: 84%; top: 74%; }
-.totem-node.filled { border-style: solid; background: radial-gradient(circle, rgba(255, 224, 130, 0.24), #0e1828 76%); }
-.totem-node.active { border-color: var(--gold-bright) !important; box-shadow: 0 0 18px rgba(255, 224, 130, 0.72); animation: socketPulse 1.6s ease-in-out infinite; }
+.totem-node.pos-top { left: 56%; top: 50%; }
+.totem-node.pos-left { left: 72%; top: 50%; }
+.totem-node.pos-right { left: 88%; top: 50%; }
+.totem-node.filled { border-style: solid; background: rgba(20, 32, 49, 0.95); }
+.totem-node.active { border-color: var(--gold-bright) !important; background: rgba(34, 52, 76, 0.98); animation: none; }
+.totem-node:hover { border-color: rgba(255, 224, 130, 0.72); }
 .totem-node:active { transform: translate(-50%, -50%) scale(0.92); }
-.totem-node-lbl { font-size: 7px; font-weight: 900; color: #90caf9; letter-spacing: 0.4px; }
-.totem-node-img { width: 30px; height: 30px; object-fit: contain; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.85)); }
-.totem-node-rar { font-size: 7px; font-weight: 900; color: var(--gold-bright); }
+.totem-node-lbl { display: none; }
+.totem-node-img { width: 26px; height: 26px; object-fit: contain; }
+.totem-node-rar { font-size: 6.5px; font-weight: 800; color: #cfd8dc; line-height: 1; }
 .rm-pick-row { gap: 9px; align-items: center; }
-.rm-row-img { width: 34px; height: 34px; object-fit: contain; flex-shrink: 0; filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.82)); }
+.rm-row-img { width: 30px; height: 30px; object-fit: contain; flex-shrink: 0; }
 
 .explore-hdr-card {
-  overflow: hidden; border-radius: 16px; margin-bottom: 10px;
-  border: 1.5px solid rgba(212, 175, 55, 0.58); background: #0c1420;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.65);
+  overflow: hidden; border-radius: 14px; margin-bottom: 10px;
+  border: 1px solid rgba(212, 175, 55, 0.36); background: #0c1420;
 }
 .explore-hdr-banner {
-  padding: 13px 12px 10px; display: flex; flex-direction: column; gap: 8px;
-  border-bottom: 1px solid rgba(212, 175, 55, 0.4);
+  padding: 11px 12px 9px; display: flex; flex-direction: column; gap: 7px;
+  border-bottom: 1px solid rgba(212, 175, 55, 0.24);
   background:
-    linear-gradient(180deg, rgba(8, 13, 24, 0.32) 0%, rgba(9, 15, 26, 0.92) 100%),
+    linear-gradient(180deg, rgba(10, 16, 26, 0.8) 0%, rgba(10, 16, 26, 0.94) 100%),
     url("../assets/backgrounds/rune_altar_banner.jpg") center 50%/cover no-repeat;
 }
 .explore-mode-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .explore-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
 .explore-card {
-  position: relative; overflow: hidden; border-radius: 15px; border: 1.5px solid #45607d;
-  background: linear-gradient(160deg, rgba(24, 38, 58, 0.96), rgba(9, 15, 24, 0.99));
+  position: relative; overflow: hidden; border-radius: 14px; border: 1px solid rgba(212, 175, 55, 0.28);
+  background: linear-gradient(160deg, rgba(20, 32, 50, 0.96), rgba(9, 15, 24, 0.99));
   display: flex; flex-direction: column; gap: 4px; padding: 9px;
-  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  transition: transform 150ms ease;
 }
-.explore-card::after {
-  content: ""; position: absolute; inset: 0; width: 42%; pointer-events: none; opacity: 0;
-  background: linear-gradient(105deg, transparent, rgba(255, 240, 190, 0.22), transparent);
-  animation: cardSheen 5.5s ease-in-out infinite;
-}
+.explore-card:active { transform: scale(0.98); }
+.explore-card::after { display: none; animation: none; }
 .explore-card-tap { background: none; border: none; color: inherit; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 4px; width: 100%; height: 100%; }
 .explore-art-wrap, .explore-rune-art {
-  position: relative; height: 84px; border-radius: 11px; display: grid; place-items: center;
-  background: radial-gradient(circle, rgba(255, 224, 130, 0.16), rgba(7, 12, 20, 0.95) 75%);
-  border: 1px solid rgba(255, 224, 130, 0.22);
+  position: relative; height: 84px; border-radius: 10px; display: grid; place-items: center;
+  background: radial-gradient(circle, rgba(255, 224, 130, 0.12), rgba(7, 12, 20, 0.95) 75%);
+  border: 1px solid rgba(212, 175, 55, 0.16);
 }
-.explore-art-wrap img { width: 72px; height: 72px; object-fit: contain; filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.8)); }
-.explore-card.is-locked .explore-art-wrap img { filter: saturate(0.65) brightness(0.9) drop-shadow(0 4px 6px rgba(0, 0, 0, 0.8)); }
-.explore-rune-img { width: 58px; height: 58px; object-fit: contain; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.85)); }
+.explore-art-wrap img { width: 74px; height: 74px; object-fit: contain; }
+.explore-card.is-locked .explore-art-wrap img { filter: saturate(0.65) brightness(0.9); }
+.explore-rune-img { width: 54px; height: 54px; object-fit: contain; }
 .explore-totem-pill {
   position: absolute; bottom: 4px; right: 5px; font-size: 7.5px; font-weight: 900; padding: 1px 6px; border-radius: 999px;
   background: rgba(12, 22, 34, 0.92); border: 1px solid var(--gold-bright); color: var(--gold-bright);

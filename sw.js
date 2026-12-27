@@ -1,4 +1,4 @@
-const CACHE_NAME = "monster-rps-rpg-v15";
+const CACHE_NAME = "monster-rps-rpg-v16";
 const ASSETS = [
   "./",
   "./index.html",
@@ -83,6 +83,11 @@ const ASSETS = [
   "./assets/runes/swift_rune.png",
   "./assets/runes/soul_shard_piece.png",
   "./assets/runes/idle_expedition_chest.png",
+  "./assets/runes/vajra_sigil.png",
+  "./assets/runes/sudarshana_chakra.png",
+  "./assets/runes/agni_kund.png",
+  "./assets/runes/kalpa_lotus.png",
+  "./assets/runes/naga_kavach.png",
   "./assets/runes/vajra_sigil.svg",
   "./assets/runes/sudarshana_chakra.svg",
   "./assets/runes/agni_kund.svg",

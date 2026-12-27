@@ -6,6 +6,7 @@ import {
   getXpForNextLevel, getSkillRank, getSkillUpgradeCost, getScaledSkillPower,
   getMonsterRuneBonuses, forgeSacrificeRunes,
 } from "../engine/progression.js";
+import { renderRuneArt, renderTotemTriadStage } from "./monsterCard.js";
 
 const SHARD_TRAIN_COST = 20;
 const SHARD_TRAIN_XP = 180;
@@ -86,53 +87,46 @@ export function renderMonsterDrawer(saveData, monster, { tab = "RUNES", activeSo
 
 function renderRuneTab(saveData, monster, runes, socketIds, bonuses, activeSocket, forgeSelection, forgeMsg) {
   const activeRuneId = socketIds[activeSocket];
-  const bonusSummary = formatRuneStats(bonuses) || "No rune bonuses active yet";
+  const bonusSummary = formatRuneStats(bonuses.pct || bonuses) || "No rune bonuses active yet";
   const tagsHtml = bonuses.activeTags.length
     ? bonuses.activeTags.map((t) => `<span class="syn-tag">✦ ${t}</span>`).join("")
-    : `<span class="syn-tag muted">Match element/category for synergy bonus</span>`;
+    : `<span class="syn-tag muted">Link 2–3 matching runes for Triad resonance</span>`;
 
   return `
-    <div class="drawer-sockets">
-      ${socketIds.map((rid, idx) => {
-        const r = runes.find((x) => x.uid === rid);
-        return `
-          <button class="drawer-socket ${activeSocket === idx ? "active" : ""}" data-pick-socket="${idx}"
-                  style="border-color:${r ? r.color : "#384e68"}">
-            <span class="sock-label">SOCKET ${idx + 1}</span>
-            <span class="sock-ico">${r ? r.icon : "+"}</span>
-            <span class="sock-name">${r ? r.rarity : "Empty"}</span>
-          </button>`;
-      }).join("")}
-    </div>
+    ${renderTotemTriadStage(monster, runes, activeSocket, { socketAttr: "data-pick-socket" })}
     <div class="drawer-bonus-bar">
-      <div class="xp-line">${bonusSummary}</div>
+      <div class="q-top">
+        <span class="xp-line">${bonusSummary}</span>
+        ${activeRuneId ? `<button class="btn-shard-upg" data-unequip-socket="${activeSocket}">Unequip S${activeSocket + 1}</button>` : ""}
+      </div>
       <div class="synergy-badges" style="margin-top:4px">${tagsHtml}</div>
-      ${activeRuneId ? `<button class="btn-shard-upg" data-unequip-socket="${activeSocket}" style="margin-top:6px">Unequip Socket ${activeSocket + 1}</button>` : ""}
     </div>
 
     <div class="drawer-sec-hdr">
-      <span>Rune Vault (${runes.length}) · Equip into Socket ${activeSocket + 1}</span>
+      <span>Tap Vault → Socket ${activeSocket + 1} (${runes.length})</span>
       <button class="btn-forge-mini" data-forge-run="1" ${forgeSelection.length !== 3 ? "disabled" : ""}>Forge 3→1 (${forgeSelection.length}/3)</button>
     </div>
     ${forgeMsg ? `<div class="forge-msg">${forgeMsg}</div>` : ""}
     <div class="rune-vault-list">
       ${runes.length ? runes.map((r) => {
-        const owner = r.equippedToUid ? saveData.roster.find((m) => m.uid === r.equippedToUid) : null;
+        const ownerUid = r.equippedBy || r.equippedToUid;
+        const owner = ownerUid ? saveData.roster.find((m) => m.uid === ownerUid) : null;
         const isHere = activeRuneId === r.uid;
         const inForge = forgeSelection.includes(r.uid);
         return `
-          <div class="rune-row" style="border-color:${r.color}">
+          <div class="rune-row rm-pick-row rar-${r.rarity.toLowerCase()}" style="border-color:${r.color}">
+            ${renderRuneArt(r, "rm-row-img")}
             <div class="rune-row-main">
-              <strong style="color:${r.color}">${r.icon} ${r.name}</strong>
-              <div class="xp-line">${formatRuneStats(r.stats)} · Tag: ${r.synergyTag}</div>
-              ${owner ? `<div class="rune-owner">Equipped: ${owner.name}</div>` : ""}
+              <strong style="color:${r.color}">${r.name}</strong>
+              <div class="xp-line">${formatRuneStats(r.stats)} · ✦ ${r.synergyTag}</div>
+              ${owner ? `<div class="rune-owner">Linked: ${owner.name}</div>` : ""}
             </div>
             <div class="rune-row-btns">
-              <button class="btn-shard-upg" data-equip-rune="${r.uid}" ${isHere ? "disabled" : ""}>${isHere ? "Equipped" : owner ? "Swap" : "Equip"}</button>
-              <button class="btn-forge-pick ${inForge ? "selected" : ""}" data-forge-pick="${r.uid}">${inForge ? "✓ 3x" : "Sacrifice"}</button>
+              <button class="btn-shard-upg" data-equip-rune="${r.uid}" ${isHere ? "disabled" : ""}>${isHere ? "Linked" : owner ? "Swap" : "Embed"}</button>
+              <button class="btn-forge-pick ${inForge ? "selected" : ""}" data-forge-pick="${r.uid}">${inForge ? "✓ 3x" : "Forge"}</button>
             </div>
           </div>`;
-      }).join("") : `<div class="xp-line">Win battles to earn Runes & Rune Dust.</div>`}
+      }).join("") : `<div class="xp-line">Win battles to earn Runes &amp; Rune Dust.</div>`}
     </div>`;
 }
 
@@ -205,4 +199,23 @@ export function bindMonsterDrawerEvents(root, ctx, saveData, { onUpgrade, onTrai
   });
   root.querySelectorAll("[data-upg-uid]").forEach((b) => b.addEventListener("click", () => onUpgrade(b.getAttribute("data-upg-uid"), b.getAttribute("data-upg-slot"))));
   root.querySelectorAll("[data-train-uid]").forEach((b) => b.addEventListener("click", () => onTrain(b.getAttribute("data-train-uid"))));
+}
+
+export function bindRuneEquipModalEvents(root, ctx, saveData, onChanged) {
+  root.querySelectorAll("[data-close-rune-modal]").forEach((b) => b.addEventListener("click", (e) => {
+    if (e.target === b || b.classList.contains("drawer-close")) { ctx.runeModalUid = null; ctx.showHub(saveData); }
+  }));
+  root.querySelectorAll("[data-rm-select-socket]").forEach((b) => b.addEventListener("click", () => {
+    ctx.runeModalSocket = Number(b.getAttribute("data-rm-select-socket")); ctx.showHub(saveData);
+  }));
+  root.querySelectorAll("[data-rm-unequip]").forEach((b) => b.addEventListener("click", () => {
+    if (setMonsterRuneSocket(saveData, ctx.runeModalUid, Number(b.getAttribute("data-rm-unequip")), null)) {
+      onChanged?.(); ctx.showHub(saveData);
+    }
+  }));
+  root.querySelectorAll("[data-rm-equip-uid]").forEach((b) => b.addEventListener("click", () => {
+    if (setMonsterRuneSocket(saveData, ctx.runeModalUid, ctx.runeModalSocket, b.getAttribute("data-rm-equip-uid"))) {
+      onChanged?.(); ctx.showHub(saveData);
+    }
+  }));
 }

@@ -1,7 +1,7 @@
 {
-  "name": "Monster RPS RPG",
-  "short_name": "Monster RPS",
-  "description": "4v4 tactical monster RPG PWA with 3-tier turn-unlocked skills and elemental resonance.",
+  "name": "Monster Dhamasha",
+  "short_name": "Dhamasha",
+  "description": "4v4 tactical monster RPG PWA with 3-tier turn-unlocked skills, Rune Forge, and elemental resonance.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

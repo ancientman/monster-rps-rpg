@@ -87,15 +87,20 @@ export function renderRunesView(saveData, state) {
       </div>
     </section>
 
-    <div class="roster-header-row">
-      <h3 class="roster-heading">Rune Vault (${filtered.length}/${runes.length})</h3>
-      <div class="filter-bar" style="width:100%">
-        ${CLASS_FILTERS.map((c) => `<button class="filter-pill ${state.runeClassFilter === c ? "active" : ""}" data-rclass-filter="${c}">${c}</button>`).join("")}
+    <section class="rune-vault-hdr">
+      <div class="rune-vault-banner">
+        <h3 class="roster-heading">Rune Vault (${filtered.length}/${runes.length})</h3>
+        <span class="q-code">✦ RELIC SANCTUM</span>
       </div>
-      <div class="filter-bar" style="width:100%">
-        ${RARITY_FILTERS.map((r) => `<button class="filter-pill rar-pill-${r.toLowerCase()} ${state.runeRarityFilter === r ? "active" : ""}" data-rrarity-filter="${r}">${r}</button>`).join("")}
+      <div class="rune-vault-filters">
+        <div class="filter-bar" style="width:100%">
+          ${CLASS_FILTERS.map((c) => `<button class="filter-pill ${state.runeClassFilter === c ? "active" : ""}" data-rclass-filter="${c}">${c}</button>`).join("")}
+        </div>
+        <div class="filter-bar" style="width:100%">
+          ${RARITY_FILTERS.map((r) => `<button class="filter-pill rar-pill-${r.toLowerCase()} ${state.runeRarityFilter === r ? "active" : ""}" data-rrarity-filter="${r}">${r}</button>`).join("")}
+        </div>
       </div>
-    </div>
+    </section>
 
     <div class="rune-cards-grid">
       ${filtered.length ? filtered.map((r) => {

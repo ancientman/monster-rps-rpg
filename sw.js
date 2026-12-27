@@ -1,4 +1,4 @@
-const CACHE_NAME = "monster-rps-rpg-v7";
+const CACHE_NAME = "monster-rps-rpg-v15";
 const ASSETS = [
   "./",
   "./index.html",
@@ -17,6 +17,8 @@ const ASSETS = [
   "./src/engine/progression.js",
   "./src/engine/runeForge.js",
   "./src/engine/summonForge.js",
+  "./src/engine/idleFarm.js",
+  "./src/cloud/driveSync.js",
   "./src/render/vfx.js",
   "./src/render/arenaCanvas.js",
   "./src/ui/hud.js",
@@ -25,6 +27,8 @@ const ASSETS = [
   "./src/ui/monsterDrawer.js",
   "./src/ui/runesView.js",
   "./src/ui/summonView.js",
+  "./src/ui/exploreView.js",
+  "./src/ui/lootWidgets.js",
   "./assets/backgrounds/home_sanctuary.jpg",
   "./assets/backgrounds/quest_map_bg.jpg",
   "./assets/backgrounds/squad_barracks.jpg",
@@ -33,6 +37,8 @@ const ASSETS = [
   "./assets/backgrounds/citadel_of_champions.jpg",
   "./assets/backgrounds/shattered_crags.jpg",
   "./assets/backgrounds/sanctum_of_guardians.jpg",
+  "./assets/backgrounds/rune_altar_banner.jpg",
+  "./assets/backgrounds/summon_altar_banner.jpg",
   "./assets/monsters/pyroclaw.png",
   "./assets/monsters/coralisk.png",
   "./assets/monsters/floramoth.png",
@@ -57,6 +63,14 @@ const ASSETS = [
   "./assets/monsters/nidhira.png",
   "./assets/monsters/vanaheimr_stag.png",
   "./assets/monsters/agnirok.png",
+  "./assets/monsters/mogambo_rex.png",
+  "./assets/monsters/kokila_matriarch.png",
+  "./assets/monsters/gabbar_fiend.png",
+  "./assets/monsters/shakaal_dread.png",
+  "./assets/monsters/haklasur.png",
+  "./assets/monsters/batla_varun.png",
+  "./assets/monsters/pothro_ananya.png",
+  "./assets/monsters/johnny_fever.png",
   "./assets/vfx/pyro_slash.png",
   "./assets/vfx/tide_surge.png",
   "./assets/vfx/verdant_strike.png",
@@ -66,7 +80,14 @@ const ASSETS = [
   "./assets/runes/tide_aegis.png",
   "./assets/runes/verdant_ward.png",
   "./assets/runes/crit_edge.png",
-  "./assets/runes/swift_rune.png"
+  "./assets/runes/swift_rune.png",
+  "./assets/runes/soul_shard_piece.png",
+  "./assets/runes/idle_expedition_chest.png",
+  "./assets/runes/vajra_sigil.svg",
+  "./assets/runes/sudarshana_chakra.svg",
+  "./assets/runes/agni_kund.svg",
+  "./assets/runes/kalpa_lotus.svg",
+  "./assets/runes/naga_kavach.svg"
 ];
 
 self.addEventListener("install", (e) => {

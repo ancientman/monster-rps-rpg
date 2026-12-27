@@ -13,7 +13,63 @@ const SLOT_META = Object.freeze([
   { tag: "B3 · BACK", sub: "-10% Guard" }, { tag: "B4 · BACK", sub: "-10% Guard" },
 ]);
 
-const getRuneSprite = (r) => r?.sprite || RUNE_CLASSES[r?.classId || r?.runeClass]?.sprite || "";
+export function getRuneSpriteInfo(r) {
+  const cls = RUNE_CLASSES[r?.classId || r?.runeClass || r?.id];
+  const png = r?.sprite || cls?.sprite || "";
+  const svg = r?.fallbackSprite || cls?.fallbackSprite || (png.endsWith(".png") ? png.replace(/\.png$/i, ".svg") : "");
+  return { png, svg, icon: r?.icon || cls?.icon || "💎", name: r?.name || cls?.name || "Rune" };
+}
+
+export function renderRuneArt(r, clsName = "rune-socket-img") {
+  const { png, svg, icon, name } = getRuneSpriteInfo(r);
+  if (!png && !svg) return `<span>${icon}</span>`;
+  const src = png || svg;
+  const fb = svg && svg !== src ? ` onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src='${svg}';}"` : "";
+  return `<img class="${clsName}" src="${src}" alt="${name}"${fb} />`;
+}
+
+export function renderTotemTriadStage(monster, runes, activeSocket = 0, { socketAttr = "data-rm-select-socket", previewOnly = false } = {}) {
+  const elemColor = ELEMENT_META[monster.element]?.color || "#ffd54f";
+  const sockets = [0, 1, 2].map((i) => runes.find((x) => x.uid === monster.equippedRuneIds?.[i]) || null);
+  const posMeta = [
+    { pos: "top", lbl: "APEX", x: 50, y: 17 },
+    { pos: "left", lbl: "LEFT", x: 16, y: 74 },
+    { pos: "right", lbl: "RIGHT", x: 84, y: 74 },
+  ];
+
+  return `
+    <div class="totem-stage" style="--totem-accent:${elemColor}">
+      <div class="totem-orbit-ring" aria-hidden="true"></div>
+      <svg class="totem-beams-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <polygon points="50,17 16,74 84,74" class="totem-triad-web" />
+        ${posMeta.map((p, i) => {
+          const r = sockets[i];
+          const col = r ? (RUNE_RARITIES[r.rarity]?.color || r.color) : "rgba(144,202,249,0.28)";
+          const activeCls = `${r ? "is-linked" : ""} ${!previewOnly && activeSocket === i ? "is-selected" : ""}`;
+          return `<line x1="${p.x}" y1="${p.y}" x2="50" y2="54" class="totem-beam ${activeCls}" stroke="${col}" />`;
+        }).join("")}
+      </svg>
+
+      <div class="totem-center">
+        <img class="totem-sprite" src="${monster.sprite}" alt="${monster.name}" />
+        <span class="totem-core-tag">${sockets.filter(Boolean).length}/3 LINKED</span>
+      </div>
+
+      ${posMeta.map((p, i) => {
+        const r = sockets[i];
+        const isAct = !previewOnly && activeSocket === i;
+        const rarCls = r ? `filled rar-${r.rarity.toLowerCase()}` : "empty";
+        const col = r ? (RUNE_RARITIES[r.rarity]?.color || r.color) : "#3e5773";
+        return `
+          <button class="totem-node pos-${p.pos} ${rarCls} ${isAct ? "active" : ""}" ${previewOnly ? "disabled" : `${socketAttr}="${i}"`}
+                  style="border-color:${isAct ? "#ffe082" : col}" title="${r ? `${r.name}` : `${p.lbl} Socket`}">
+            <span class="totem-node-lbl">${p.lbl}</span>
+            ${r ? renderRuneArt(r, "totem-node-img") : `<span class="socket-plus">+</span>`}
+            <span class="totem-node-rar">${r ? r.rarity.slice(0, 4) : "OPEN"}</span>
+          </button>`;
+      }).join("")}
+    </div>`;
+}
 
 export function renderFormationGrid(deployed, selectedSlot) {
   return `
@@ -79,11 +135,10 @@ export function renderMonsterCard(saveData, m, presetSlots, selectedSlot, maxSta
         ${[0, 1, 2].map((i) => {
           const r = runes.find((x) => x.uid === m.equippedRuneIds?.[i]);
           const rarCls = r ? `filled rar-${r.rarity.toLowerCase()}` : "empty";
-          const spr = r ? getRuneSprite(r) : "";
           const rarColor = r ? (RUNE_RARITIES[r.rarity]?.color || r.color) : "#3e5773";
-          return `<button class="foil-socket ${rarCls}" data-rune-modal-uid="${m.uid}" data-rune-modal-socket="${i}"
+          return `<button class="foil-socket ${rarCls}" data-open-rune-modal="${m.uid}" data-socket-idx="${i}" data-rune-modal-uid="${m.uid}" data-rune-modal-socket="${i}"
             style="border-color:${rarColor}" title="${r ? `${r.name} (${r.summary})` : `Empty Socket ${i + 1} — Tap to Equip`}">
-            ${r ? (spr ? `<img class="rune-socket-img" src="${spr}" alt="${r.name}" />` : r.icon) : `<span class="socket-plus">+</span>`}
+            ${r ? renderRuneArt(r, "rune-socket-img") : `<span class="socket-plus">+</span>`}
           </button>`;
         }).join("")}
       </div>
@@ -125,49 +180,35 @@ export function renderRuneSocketModal(saveData, monster, activeSocket = 0) {
           <button class="drawer-close" data-close-rune-modal="1" aria-label="Close">✕</button>
         </div>
 
-        <div class="rune-modal-sockets">
-          ${[0, 1, 2].map((i) => {
-            const r = runes.find((x) => x.uid === monster.equippedRuneIds?.[i]);
-            const isAct = i === activeSocket;
-            const rarCls = r ? `filled rar-${r.rarity.toLowerCase()}` : "empty";
-            const spr = r ? getRuneSprite(r) : "";
-            const col = r ? (RUNE_RARITIES[r.rarity]?.color || r.color) : "#3e5773";
-            return `
-              <button class="modal-socket-btn ${rarCls} ${isAct ? "active" : ""}" data-rm-select-socket="${i}" style="border-color:${isAct ? "#ffe082" : col}">
-                <span class="sock-label">SOCKET ${i + 1}</span>
-                ${r ? `<img class="modal-rune-img" src="${spr}" alt="${r.name}" />` : `<span class="socket-plus lg">+</span>`}
-                <span class="sock-name">${r ? r.rarity : "Empty"}</span>
-              </button>`;
-          }).join("")}
-        </div>
+        ${renderTotemTriadStage(monster, runes, activeSocket, { socketAttr: "data-rm-select-socket" })}
 
         ${activeRune ? `
           <div class="drawer-bonus-bar rm-active-bar">
             <div class="rm-active-info">
               <strong style="color:${activeRune.color}">${activeRune.name}</strong>
-              <span class="q-meta">${activeRune.summary}</span>
+              <span class="q-meta">${activeRune.summary || ""}</span>
             </div>
             <button class="btn-forge-pick" data-rm-unequip="${activeSocket}">UNEQUIP</button>
           </div>` : ""}
 
-        <div class="drawer-sec-hdr"><span>SELECT RUNE FOR SOCKET ${activeSocket + 1}</span><span>${runes.length} Owned</span></div>
+        <div class="drawer-sec-hdr"><span>TAP RUNE TO EMBED → SOCKET ${activeSocket + 1}</span><span>${runes.length} Vault</span></div>
         <div class="drawer-body rune-vault-list">
           ${runes.length === 0 ? `<div class="q-meta">Clear quests or Dungeon Raids to earn Runes.</div>` : runes.map((r) => {
-            const spr = getRuneSprite(r);
             const isHere = monster.equippedRuneIds?.[activeSocket] === r.uid;
             const isOnSame = monster.equippedRuneIds?.includes(r.uid);
-            const owner = r.equippedBy && r.equippedBy !== monster.uid ? ownerName(r.equippedBy) : "";
+            const ownerUid = r.equippedBy || r.equippedToUid;
+            const owner = ownerUid && ownerUid !== monster.uid ? ownerName(ownerUid) : "";
             const rarColor = RUNE_RARITIES[r.rarity]?.color || r.color;
             return `
               <div class="rune-row rm-pick-row rar-${r.rarity.toLowerCase()}" style="border-color:${rarColor}">
-                <img class="rm-row-img" src="${spr}" alt="${r.name}" />
+                ${renderRuneArt(r, "rm-row-img")}
                 <div class="rune-row-main">
                   <strong style="color:${rarColor}">${r.name}</strong>
-                  <div class="q-meta">${r.summary}</div>
+                  <div class="q-meta">${r.summary || ""}</div>
                   ${owner ? `<div class="rune-owner">Equipped on ${owner}</div>` : isOnSame ? `<div class="rune-owner">Equipped on ${monster.name}</div>` : ""}
                 </div>
                 <button class="${isHere ? "btn-forge-pick selected" : "btn-primary"}" data-rm-equip-uid="${r.uid}" ${isHere ? "disabled" : ""}>
-                  ${isHere ? "EQUIPPED" : owner || activeRune ? "SWAP" : "EQUIP"}
+                  ${isHere ? "LINKED" : owner || activeRune ? "SWAP" : "EMBED"}
                 </button>
               </div>`;
           }).join("")}
@@ -175,3 +216,5 @@ export function renderRuneSocketModal(saveData, monster, activeSocket = 0) {
       </div>
     </div>`;
 }
+
+export const renderRuneEquipModal = renderRuneSocketModal;

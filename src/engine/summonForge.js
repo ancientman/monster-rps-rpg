@@ -7,32 +7,77 @@
  */
 
 import { MONSTER_SPECIES } from "../data/monsters.js";
-import { grantXpToMonster, recalculateMonsterStats, unlockSpeciesIntoRoster } from "./progression.js";
+import { autoSave, grantXpToMonster, recalculateMonsterStats, unlockSpeciesIntoRoster } from "./progression.js";
 
 export const SUMMON_CONFIG = Object.freeze({
   singleCost: 30,
   multiCost: 135,
   multiCount: 5,
   pityThreshold: 10,
-  softPityStart: 7,
+  softPityStart: 6,
+  rareSoftStart: 2,
+  rareHardCap: 4,
+  epicSoftStart: 3,
+  epicHardCap: 7,
+  baseRates: Object.freeze({ COMMON: 0.48, RARE: 0.3, EPIC: 0.14, MYTHIC: 0.08 }),
   maxStars: 5,
   starStatBonusPct: 0.12,
 });
 
-const MYTHIC_POOL = ["garuda", "kaliya", "yali", "makara", "emberknight", "tidecaller", "sylvana", "magmaolith"];
+const MYTHIC_POOL = ["garuda", "kaliya", "yali", "makara", "vajraketu", "nidhira", "vanaheimr_stag", "agnirok", "emberknight", "tidecaller", "sylvana", "magmaolith"];
 const ALL_SPECIES = Object.keys(MONSTER_SPECIES);
 const STANDARD_POOL = ALL_SPECIES.filter((id) => !MYTHIC_POOL.includes(id));
 
 export function ensureSummonState(saveData) {
   if (!saveData) return saveData;
   if (!saveData.summonState || typeof saveData.summonState !== "object") {
-    saveData.summonState = { pity: 0, totalPulls: 0 };
+    saveData.summonState = { pity: 0, rareDryPulls: 0, epicDryPulls: 0, mythicDryPulls: 0, totalPulls: 0 };
   }
+  const s = saveData.summonState;
+  s.pity = Math.max(0, s.pity || 0);
+  s.mythicDryPulls = Math.max(s.pity, s.mythicDryPulls || 0);
+  s.pity = s.mythicDryPulls;
+  s.epicDryPulls = Math.max(0, s.epicDryPulls || 0);
+  s.rareDryPulls = Math.max(0, s.rareDryPulls || 0);
+  s.totalPulls = Math.max(0, s.totalPulls || 0);
   if (!Array.isArray(saveData.spareMonsters)) saveData.spareMonsters = [];
   if (Array.isArray(saveData.roster)) {
     for (const m of saveData.roster) m.stars = Math.max(1, Math.min(SUMMON_CONFIG.maxStars, m.stars || 1));
   }
   return saveData;
+}
+
+export function getDynamicSummonRates(summonState = {}) {
+  const c = SUMMON_CONFIG;
+  const dryR = Math.max(0, summonState.rareDryPulls || 0);
+  const dryE = Math.max(0, summonState.epicDryPulls || 0);
+  const dryM = Math.max(0, summonState.mythicDryPulls ?? summonState.pity ?? 0);
+  if (dryM + 1 >= c.pityThreshold) return { COMMON: 0, RARE: 0, EPIC: 0, MYTHIC: 1 };
+  const w = { ...c.baseRates };
+  const take = (amt, order) => {
+    let rem = amt;
+    for (const k of order) {
+      const d = Math.min(w[k], rem);
+      w[k] -= d;
+      rem -= d;
+    }
+    return amt - rem;
+  };
+  const mBoost = dryM + 1 >= c.softPityStart ? Math.min(0.6, (dryM + 2 - c.softPityStart) * 0.13) : 0;
+  const eBoost = dryE + 1 >= c.epicSoftStart ? Math.min(0.35, (dryE + 2 - c.epicSoftStart) * 0.08) : 0;
+  const rBoost = dryR + 1 >= c.rareSoftStart ? Math.min(0.4, (dryR + 2 - c.rareSoftStart) * 0.12) : 0;
+  if (mBoost > 0) w.MYTHIC += take(mBoost, ["COMMON", "RARE", "EPIC"]);
+  if (eBoost > 0) w.EPIC += take(eBoost, ["COMMON", "RARE"]);
+  if (rBoost > 0) w.RARE += take(rBoost, ["COMMON"]);
+  if (dryE + 1 >= c.epicHardCap) { w.EPIC += w.COMMON + w.RARE; w.COMMON = 0; w.RARE = 0; }
+  else if (dryR + 1 >= c.rareHardCap && w.COMMON > 0) { w.RARE += w.COMMON; w.COMMON = 0; }
+  const sum = w.COMMON + w.RARE + w.EPIC + w.MYTHIC || 1;
+  return {
+    COMMON: Number((w.COMMON / sum).toFixed(4)),
+    RARE: Number((w.RARE / sum).toFixed(4)),
+    EPIC: Number((w.EPIC / sum).toFixed(4)),
+    MYTHIC: Number((w.MYTHIC / sum).toFixed(4)),
+  };
 }
 
 export function getStarAscensionCost(currentStars = 1) {
@@ -50,25 +95,47 @@ function bumpLowestSkillRank(monster) {
 }
 
 function rollSingleSummon(saveData, rng) {
-  saveData.summonState.pity += 1;
-  saveData.summonState.totalPulls += 1;
-  const pity = saveData.summonState.pity;
-  const softBonus = pity >= SUMMON_CONFIG.softPityStart ? (pity - SUMMON_CONFIG.softPityStart + 1) * 0.14 : 0;
-  const isPityMythic = pity >= SUMMON_CONFIG.pityThreshold || rng() < 0.12 + softBonus;
+  const s = saveData.summonState;
+  const rates = getDynamicSummonRates(s);
+  const nextPity = (s.mythicDryPulls || 0) + 1;
+  s.totalPulls += 1;
+
+  const roll = rng();
+  let rarity = "COMMON";
+  if (roll < rates.MYTHIC) rarity = "MYTHIC";
+  else if (roll < rates.MYTHIC + rates.EPIC) rarity = "EPIC";
+  else if (roll < rates.MYTHIC + rates.EPIC + rates.RARE) rarity = "RARE";
 
   let stars = 1;
   let tierLabel = "COMMON";
   let pool = STANDARD_POOL;
-  if (isPityMythic) {
+  if (rarity === "MYTHIC") {
     stars = 3;
     tierLabel = "MYTHIC";
     pool = MYTHIC_POOL;
-    saveData.summonState.pity = 0;
-  } else if (rng() < 0.35) {
+    s.mythicDryPulls = 0;
+    s.epicDryPulls = 0;
+    s.rareDryPulls = 0;
+  } else if (rarity === "EPIC") {
+    stars = 2;
+    tierLabel = "ELITE";
+    pool = MYTHIC_POOL;
+    s.mythicDryPulls = nextPity;
+    s.epicDryPulls = 0;
+    s.rareDryPulls = 0;
+  } else if (rarity === "RARE") {
     stars = 2;
     tierLabel = "ELITE";
     pool = ALL_SPECIES;
+    s.mythicDryPulls = nextPity;
+    s.epicDryPulls += 1;
+    s.rareDryPulls = 0;
+  } else {
+    s.mythicDryPulls = nextPity;
+    s.epicDryPulls += 1;
+    s.rareDryPulls += 1;
   }
+  s.pity = s.mythicDryPulls;
 
   const speciesId = pool[Math.floor(rng() * pool.length) % pool.length];
   const spec = MONSTER_SPECIES[speciesId];
@@ -80,8 +147,9 @@ function rollSingleSummon(saveData, rng) {
     category: spec.category,
     sprite: spec.sprite,
     stars,
+    rarity,
     tierLabel,
-    isPityHit: isPityMythic && pity >= SUMMON_CONFIG.pityThreshold,
+    isPityHit: rarity === "MYTHIC" && nextPity >= SUMMON_CONFIG.pityThreshold,
   };
 }
 
@@ -99,13 +167,25 @@ export function summonMonsters(saveData, count = 1, rng = Math.random) {
     const spare = rollSingleSummon(saveData, rng);
     const unlockedRosterUnit = unlockSpeciesIntoRoster(saveData, spare.speciesId, 1);
     if (unlockedRosterUnit) {
+      if ((spare.stars || 1) > (unlockedRosterUnit.stars || 1)) {
+        unlockedRosterUnit.stars = Math.min(SUMMON_CONFIG.maxStars, spare.stars);
+        recalculateMonsterStats(unlockedRosterUnit);
+      }
       spare.isNewUnlock = true;
     } else {
       saveData.spareMonsters.push(spare);
     }
     results.push(spare);
   }
-  return { ok: true, cost, pulls, results, pity: saveData.summonState.pity };
+  autoSave(saveData);
+  return {
+    ok: true,
+    cost,
+    pulls,
+    results,
+    pity: saveData.summonState.pity,
+    nextRates: getDynamicSummonRates(saveData.summonState),
+  };
 }
 
 export function previewSacrificeGain(target, spare) {
@@ -140,6 +220,7 @@ export function sacrificeMonsterForTraining(saveData, targetUid, spareUid) {
     starUp = true;
   }
   saveData.runeDust = (saveData.runeDust || 0) + gain.dustBonus;
+  autoSave(saveData);
 
   return {
     ok: true,
@@ -169,5 +250,6 @@ export function ascendMonsterStar(saveData, monsterUid) {
   monster.stars = currentStars + 1;
   recalculateMonsterStats(monster);
   const skillUp = bumpLowestSkillRank(monster);
+  autoSave(saveData);
   return { ok: true, uid: monster.uid, name: monster.name, newStars: monster.stars, cost, skillUp, stats: { ...monster.stats } };
 }

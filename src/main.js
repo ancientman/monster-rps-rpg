@@ -16,11 +16,14 @@ import {
   recordMiniQuestProgress,
   autoClaimCompletedMiniQuests,
   getPlayerXpForNextLevel,
+  getPiecesNeededForMonster,
 } from "./engine/progression.js";
+import { getIdlePreview } from "./engine/idleFarm.js";
 import { VfxManager } from "./render/vfx.js";
 import { ArenaRenderer } from "./render/arenaCanvas.js";
 import { BattleHud } from "./ui/hud.js";
 import { MetaScreens } from "./ui/screens.js";
+import { scheduleDebouncedDriveUpload } from "./cloud/driveSync.js";
 
 const saveData = loadGame();
 let battleState = null;
@@ -53,7 +56,7 @@ const screens = new MetaScreens(screensRoot, {
   onStartQuest: (questId) => startQuest(questId),
   onStartRaid: (raidId) => startRaid(raidId),
   onBatchFarm: (questId, runs = 3) => runBatchFarm(questId, runs),
-  onSaveChanged: () => { saveGame(saveData); syncChrome(); },
+  onSaveChanged: () => { saveGame(saveData); scheduleDebouncedDriveUpload(saveData); syncChrome(); },
 });
 
 function syncChrome() {
@@ -63,15 +66,21 @@ function syncChrome() {
   const deployed = getDeployedSquad(saveData);
   const unlocked = saveData.unlockedFeatures || {};
   const rarCounts = (saveData.runes || []).reduce((acc, r) => (r.rarity !== "MYTHIC" && (acc[r.rarity] = (acc[r.rarity] || 0) + 1), acc), {});
+  const canRedeemPieces = Object.entries(saveData.pieces || {}).some(([sp, n]) => {
+    const need = getPiecesNeededForMonster(saveData, sp);
+    return need > 0 && n >= need;
+  });
+  const idleReady = getIdlePreview(saveData).canClaim;
   const pips = {
-    QUESTS: QUESTS.some((q) => !saveData.completedQuests?.includes(q.id)),
+    HOME: idleReady,
+    QUESTS: idleReady || QUESTS.some((q) => !saveData.completedQuests?.includes(q.id)),
     SQUAD: Boolean(unlocked.RUNES) && deployed.some((m) => (m.equippedRuneIds || []).some((id) => !id)) && (saveData.runes || []).some((r) => !r.equippedBy),
     RUNES: Boolean(unlocked.RUNES) && (autoClaimCompletedMiniQuests(saveData).length > 0 || Object.values(rarCounts).some((n) => n >= 3)),
-    SUMMON: Boolean(unlocked.SUMMON) && ((saveData.shards || 0) >= 30 || (saveData.spareMonsters?.length || 0) > 0),
+    SUMMON: canRedeemPieces || (saveData.shards || 0) >= 30 || (saveData.spareMonsters?.length || 0) > 0,
   };
   dockRoot?.querySelectorAll("[data-dock-tab]").forEach((btn) => {
     const tab = btn.getAttribute("data-dock-tab");
-    const locked = (tab === "RUNES" && !unlocked.RUNES) || (tab === "SUMMON" && !unlocked.SUMMON);
+    const locked = tab === "RUNES" && !unlocked.RUNES;
     btn.classList.toggle("active", tab === screens.activeTab);
     btn.classList.toggle("has-pip", Boolean(pips[tab]));
     btn.classList.toggle("is-locked", locked);
@@ -115,14 +124,6 @@ dockRoot?.querySelectorAll("[data-dock-tab]").forEach((btn) => {
       playTone(260, 0.1);
       screens.activeTab = "HOME";
       screens.profileNotice = "Clear Chapter 2-1 or reach Warden Lv.3 to unlock the Rune Altar.";
-      screens.showHub(saveData);
-      syncChrome();
-      return;
-    }
-    if (tab === "SUMMON" && !unlocked.SUMMON) {
-      playTone(260, 0.1);
-      screens.activeTab = "HOME";
-      screens.profileNotice = "Clear Chapter 3-1 or reach Warden Lv.4 to unlock the Summon Altar.";
       screens.showHub(saveData);
       syncChrome();
       return;
@@ -172,6 +173,7 @@ function runBatchFarm(questId, runs = 3) {
 
   const levelUpMap = new Map();
   const runeDrops = [];
+  const pieceMap = new Map();
   const allUnlocks = [];
   let totalXp = 0, totalSurvivorXp = 0, totalBenchXp = 0, totalShards = 0, totalDust = 0, totalPlayerXp = 0, wins = 0;
 
@@ -196,7 +198,12 @@ function runBatchFarm(questId, runs = 3) {
     const res = applyQuestRewardsWithBench(saveData, quest, squad.map((m) => m.uid), sim.playerTeam.filter((m) => m.stats.hp > 0).map((m) => m.uid));
     totalXp += res.xpPerMonster; totalSurvivorXp += res.survivorXp; totalBenchXp += res.benchShare;
     totalShards += res.shardsEarned; totalDust += res.dustEarned || 0; totalPlayerXp += res.playerXpEarned || 0;
-    if (res.runeDrop) runeDrops.push(res.runeDrop);
+    if (res.runeDrops?.length) runeDrops.push(...res.runeDrops);
+    else if (res.runeDrop) runeDrops.push(res.runeDrop);
+    for (const pd of res.pieceDrops || []) {
+      const prev = pieceMap.get(pd.speciesId);
+      pieceMap.set(pd.speciesId, prev ? { ...pd, amount: prev.amount + pd.amount } : pd);
+    }
     if (res.newUnlocks?.length) allUnlocks.push(...res.newUnlocks);
     recordMiniQuestProgress(saveData, { battleVictories: 1, farmClears: quest.mode === "XP_FARM" ? 1 : 0 });
     for (const lu of res.levelUps) {
@@ -207,15 +214,17 @@ function runBatchFarm(questId, runs = 3) {
 
   const miniQuestsClaimed = autoClaimCompletedMiniQuests(saveData);
   saveGame(saveData);
+  scheduleDebouncedDriveUpload(saveData);
   syncChrome();
   screens.showBattleResult(
     wins > 0 ? "VICTORY" : "DEFEAT",
     wins > 0 ? {
       xpPerMonster: totalXp, survivorXp: totalSurvivorXp, benchShare: totalBenchXp,
       shardsEarned: totalShards, dustEarned: totalDust, playerXpEarned: totalPlayerXp,
-      newUnlocks: allUnlocks, runeDrops, miniQuestsClaimed, levelUps: [...levelUpMap.values()], batchRuns: runs, batchWins: wins,
+      newUnlocks: allUnlocks, runeDrops, pieceDrops: [...pieceMap.values()], miniQuestsClaimed, levelUps: [...levelUpMap.values()], batchRuns: runs, batchWins: wins,
     } : null,
-    () => { screens.showHub(saveData); syncChrome(); }
+    () => { screens.showHub(saveData); syncChrome(); },
+    saveData
   );
 }
 
@@ -308,6 +317,7 @@ function handleBattleEnd() {
     recordMiniQuestProgress(saveData, { battleVictories: 1, farmClears: quest.mode === "XP_FARM" ? 1 : 0 });
     rewardSummary.miniQuestsClaimed = autoClaimCompletedMiniQuests(saveData);
     saveGame(saveData);
+    scheduleDebouncedDriveUpload(saveData);
   }
 
   setTimeout(() => {
@@ -316,7 +326,7 @@ function handleBattleEnd() {
       hud.render(null);
       screens.showHub(saveData);
       syncChrome();
-    });
+    }, saveData);
   }, 650);
 }
 
@@ -342,4 +352,10 @@ function loop(now) {
 
 screens.showHub(saveData);
 syncChrome();
+setInterval(() => {
+  if (!battleState && !splashActive && !screens.drawerUid && !screens.runeModalUid && !screens.intelModalId && (screens.activeTab === "HOME" || screens.activeTab === "QUESTS")) {
+    screens.showHub(saveData);
+    syncChrome();
+  }
+}, 30000);
 requestAnimationFrame(loop);

@@ -404,4 +404,68 @@ export const SKILLS = Object.freeze({
     { type: "BURN", value: 0.1, turns: 2, chance: 0.85 },
     "Erupts a caldera nova across all 4 enemies with an 85% Burn chance (CD 4)."
   ),
+
+  // --- BOLLYWOOD MYTHIC OVERLORD SKILLS (Mogambo Rex, Kokila Matriarch, Gabbar Fiend, Shakaal Dread) ---
+  skull_scepter_bolt: mk(
+    "skull_scepter_bolt", "Skull Scepter Bolt", "BASIC", "PYRO", "SINGLE_ENEMY", 1.06, null,
+    "Fires a gilded crimson bolt from the skull scepter (+1 Energy)."
+  ),
+  golden_tyrant_decree: mk(
+    "golden_tyrant_decree", "Golden Tyrant Decree", "MEDIUM", "PYRO", "SINGLE_ENEMY", 1.52,
+    { type: "DEF_DOWN", value: 0.22, turns: 2, chance: 0.75 },
+    "Commands volcanic wyvern flames onto a target, 75% chance to cut DEF by 22% (CD 2)."
+  ),
+  mogambo_khush_nova: mk(
+    "mogambo_khush_nova", "Mogambo Khush Nova", "ADVANCED", "PYRO", "ALL_ENEMIES", 1.54,
+    { type: "BURN", value: 0.12, turns: 2, chance: 0.85 },
+    "Unleashes a theatrical golden-skull firestorm over all 4 enemies with 85% Burn chance (CD 4)."
+  ),
+
+  iron_key_lash: mk(
+    "iron_key_lash", "Iron Key Lash", "BASIC", "VERDANT", "SINGLE_ENEMY", 1.0,
+    { type: "SPD_DOWN", value: 0.14, turns: 1, chance: 0.45 },
+    "Whips an enemy with heavy vault keys, 45% chance to slow SPD (+1 Energy)."
+  ),
+  matriarch_scold: mk(
+    "matriarch_scold", "Matriarch Scold", "MEDIUM", "VERDANT", "SINGLE_ALLY", 0.94,
+    { type: "ATK_UP", value: 0.2, turns: 2, chance: 1.0 },
+    "Restores an ally's resolve with thunderous discipline, granting +20% ATK for 2 turns (CD 2)."
+  ),
+  rasoda_thunder_edict: mk(
+    "rasoda_thunder_edict", "Rasoda Thunder Edict", "ADVANCED", "VERDANT", "ALL_ALLIES", 1.02,
+    { type: "REGEN", value: 0.14, turns: 2, chance: 1.0 },
+    "Slams the lightning-spiked mace to heal all 4 allies and grant 14% HP Regen for 2 turns (CD 4)."
+  ),
+
+  bandit_buckshot: mk(
+    "bandit_buckshot", "Bandit Buckshot", "BASIC", "PYRO", "SINGLE_ENEMY", 1.04,
+    { type: "BURN", value: 0.08, turns: 1, chance: 0.4 },
+    "Blasts a foe with an arcane flintlock blunderbuss, 40% chance to Burn (+1 Energy)."
+  ),
+  canyon_howl: mk(
+    "canyon_howl", "Canyon Howl", "MEDIUM", "PYRO", "ALL_ENEMIES", 1.18,
+    { type: "DEF_DOWN", value: 0.18, turns: 2, chance: 0.65 },
+    "Lets out a manic warlord roar across all 4 enemies, 65% chance to lower DEF by 18% (CD 2)."
+  ),
+  kitne_aadmi_barrage: mk(
+    "kitne_aadmi_barrage", "Kitne Aadmi Barrage", "ADVANCED", "PYRO", "ALL_ENEMIES", 1.48,
+    { type: "SPD_DOWN", value: 0.22, turns: 2, chance: 0.8 },
+    "Rains explosive outlaw volleys over all 4 enemies, slowing SPD by 22% (CD 4)."
+  ),
+
+  twin_venom_slash: mk(
+    "twin_venom_slash", "Twin Venom Slash", "BASIC", "TIDE", "SINGLE_ENEMY", 1.06,
+    { type: "POISON", value: 0.08, turns: 2, chance: 0.45 },
+    "Strikes with emerald and amethyst daggers, 45% chance to Poison (+1 Energy)."
+  ),
+  obsidian_ambush: mk(
+    "obsidian_ambush", "Obsidian Ambush", "MEDIUM", "TIDE", "SINGLE_ENEMY", 1.56,
+    { type: "DEF_DOWN", value: 0.2, turns: 2, chance: 0.7 },
+    "Swoops from the shadows to pierce armor, 70% chance to lower DEF by 20% (CD 2)."
+  ),
+  crimson_trap_execution: mk(
+    "crimson_trap_execution", "Crimson Trap Execution", "ADVANCED", "TIDE", "SINGLE_ENEMY", 2.38,
+    { type: "POISON", value: 0.15, turns: 2, chance: 0.95 },
+    "Springs a ruthless dual-dagger trap for massive burst and heavy Poison (CD 4)."
+  ),
 });

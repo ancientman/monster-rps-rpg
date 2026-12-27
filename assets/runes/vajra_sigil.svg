@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <radialGradient id="vg" cx="50%" cy="45%" r="52%"><stop offset="0%" stop-color="#fff8d6"/><stop offset="45%" stop-color="#ffca28"/><stop offset="100%" stop-color="#3a1d06" stop-opacity="0.95"/></radialGradient>
+    <linearGradient id="vb" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fffdf0"/><stop offset="50%" stop-color="#ffd54f"/><stop offset="100%" stop-color="#b26a00"/></linearGradient>
+  </defs>
+  <circle cx="64" cy="64" r="56" fill="url(#vg)" stroke="#ffe082" stroke-width="3.5"/>
+  <circle cx="64" cy="64" r="46" fill="none" stroke="#ffd54f" stroke-opacity="0.45" stroke-dasharray="5 5" stroke-width="1.8"/>
+  <path d="M64 16 L76 38 L68 50 L64 56 L60 50 L52 38 Z" fill="url(#vb)" stroke="#4a2504" stroke-width="2"/>
+  <path d="M64 112 L76 90 L68 78 L64 72 L60 78 L52 90 Z" fill="url(#vb)" stroke="#4a2504" stroke-width="2"/>
+  <path d="M40 30 Q48 48 60 54 M88 30 Q80 48 68 54 M40 98 Q48 80 60 74 M88 98 Q80 80 68 74" fill="none" stroke="#fff59d" stroke-width="3.2" stroke-linecap="round"/>
+  <circle cx="64" cy="64" r="12" fill="#2a1505" stroke="#ffe082" stroke-width="3"/>
+  <polygon points="64,55 71,64 64,73 57,64" fill="#fffde7"/>
+</svg>
